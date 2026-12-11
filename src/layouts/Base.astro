@@ -1,0 +1,123 @@
+---
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import '../styles/global.css';
+import { portfolio, settings } from '../lib/data';
+import { kdate } from '../lib/format';
+
+interface Props {
+  title?: string;
+  description?: string;
+  section?: string;
+}
+const { title, description, section } = Astro.props;
+const pageTitle = title ? `${title} | ${settings.name}` : `${settings.name} 리서치 노트`;
+const desc = description ?? settings.description;
+const nav = [
+  { id: 'notes', label: '노트', href: '/notes/' },
+  { id: 'portfolio', label: '포트폴리오', href: '/portfolio/' },
+  { id: 'principles', label: '원칙', href: '/principles/' },
+  { id: 'about', label: '소개', href: '/about/' },
+];
+const generated = portfolio.generated ? portfolio.generated.replace('T', ' ').slice(0, 16) : '';
+---
+<!doctype html>
+<html lang="ko" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={desc} />
+    {settings.noindex && <meta name="robots" content="noindex, nofollow" />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={settings.name} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={desc} />
+    <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site).href} />
+    <meta property="og:locale" content="ko_KR" />
+    <meta name="theme-color" content="#0C0F17" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      (function () {
+        try {
+          var t = localStorage.getItem('theme');
+          if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        } catch (e) {}
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', document.documentElement.dataset.theme === 'light' ? '#F3F4F8' : '#0C0F17');
+      })();
+    </script>
+  </head>
+  <body class="min-h-dvh bg-bg font-sans text-ink antialiased">
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-md">
+      <div class="wrap flex flex-wrap items-center gap-x-2 py-2 sm:h-16 sm:flex-nowrap sm:py-0">
+        <a href="/" class="order-1 mr-auto flex items-center gap-2.5 whitespace-nowrap text-[16px] font-bold tracking-[-0.02em] text-ink no-underline">
+          <img src="/favicon.svg" alt="" width="22" height="22" />
+          {settings.name}
+        </a>
+        <nav aria-label="주요 메뉴" class="order-3 -mx-3 flex w-full items-center justify-between pt-1 text-[15px] sm:order-2 sm:mx-0 sm:w-auto sm:justify-end sm:gap-0.5 sm:pt-0">
+          {nav.map((item) => (
+            <a
+              href={item.href}
+              aria-current={item.id === section ? 'page' : undefined}
+              class:list={[
+                'whitespace-nowrap rounded-full px-3 py-1.5 no-underline transition-colors',
+                item.id === section ? 'bg-tile-2 text-ink' : 'text-ink-2 hover:text-ink',
+              ]}
+            >{item.label}</a>
+          ))}
+        </nav>
+        <div class="order-2 flex items-center sm:order-3 sm:ml-1">
+          <button
+            type="button"
+            data-theme-toggle
+            class="grid size-9 place-items-center rounded-full border border-line text-ink-2 transition-colors hover:text-ink"
+            aria-label="라이트 모드로 바꾸기"
+          >
+            <svg class="theme-sun size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"></path></svg>
+            <svg class="theme-moon size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"></path></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    {portfolio.demo && (
+      <p class="border-b border-line bg-accent/15 px-4 py-2.5 text-center text-sm text-ink">
+        가상 데이터로 만든 미리보기입니다. 실제 시세나 포지션이 아닙니다.
+      </p>
+    )}
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="mt-16 border-t border-line">
+      <div class="wrap flex flex-col gap-3 py-8 text-[13px] leading-relaxed text-ink-3 md:flex-row md:items-start md:justify-between">
+        <p class="max-w-[44rem]">
+          이 사이트의 글은 개인 의견이며 소속 회사의 견해와 관계없습니다. 특정 종목의 매수나 매도를 권하지 않습니다.
+          모델 포트폴리오는 가상 비중으로 계산한 기록이며 실제 운용 성과가 아닙니다.
+        </p>
+        <p class="num flex shrink-0 flex-wrap gap-x-5 gap-y-1">
+          <span>시세 기준일 {kdate(portfolio.asof)}</span>
+          {generated && <span>{portfolio.stale ? '시세를 받지 못해 마지막 계산을 표시 중' : '갱신'} {generated} KST</span>}
+          {settings.github && <a class="link text-ink-2" href={settings.github}>GitHub</a>}
+        </p>
+      </div>
+    </footer>
+    <script>
+      const btn = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+      const root = document.documentElement;
+      const sync = () => {
+        const light = root.dataset.theme === 'light';
+        btn?.setAttribute('aria-label', light ? '다크 모드로 바꾸기' : '라이트 모드로 바꾸기');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#F3F4F8' : '#0C0F17');
+      };
+      sync();
+      btn?.addEventListener('click', () => {
+        root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+        try { localStorage.setItem('theme', root.dataset.theme); } catch { /* 저장 못 해도 화면은 바뀜 */ }
+        sync();
+      });
+    </script>
+    <style is:global>
+      [data-theme='light'] .theme-sun { display: none; }
+      [data-theme='dark'] .theme-moon, :root:not([data-theme]) .theme-moon { display: none; }
+    </style>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+---
+import { portfolio } from '../lib/data';
+
+const [lo, , hi] = portfolio.bins;
+const hero = portfolio.wafer.hero;
+const fmt = (v: number) => `${+(v * 100).toFixed(2)}%`;
+---
+<div class="mt-4 space-y-2 text-[12.5px] leading-relaxed text-ink-3">
+  <p class="text-ink-2">
+    {hero
+      ? hero.key === 'model'
+        ? <>올해 평일 하루가 다이 한 칸입니다. 색은 그날 모델 포트폴리오의 수익률입니다.</>
+        : <>올해 평일 하루가 다이 한 칸입니다. 올해 공개한 포지션이 아직 없어 {hero.label}의 그날 수익률로 칠했습니다.</>
+      : <>올해 평일 하루가 다이 한 칸입니다. 시세가 들어오면 그날 수익률로 칠해집니다.</>}
+  </p>
+  <div class="flex items-center gap-[3px]" role="img" aria-label="색 범례: 파랑은 하락한 날, 빨강은 오른 날, 색이 진할수록 변동이 큰 날">
+    <span class="mr-1.5">하락</span>
+    <span class="sw sw-d3"></span><span class="sw sw-d2"></span><span class="sw sw-d1"></span><span class="sw sw-0"></span><span class="sw sw-u1"></span><span class="sw sw-u2"></span><span class="sw sw-u3"></span>
+    <span class="ml-1.5">상승</span>
+  </div>
+  <div class="flex flex-wrap gap-x-4 gap-y-1">
+    <span class="inline-flex items-center gap-1.5"><span class="sw sw-future"></span>아직 오지 않은 날</span>
+    <span class="inline-flex items-center gap-1.5"><span class="sw sw-closed"></span>휴장</span>
+  </div>
+  <p>회색은 변동 {fmt(lo)} 미만, 가장 진한 칸은 {fmt(hi)} 이상입니다.</p>
+</div>

@@ -1,0 +1,129 @@
+---
+import Base from '../layouts/Base.astro';
+import Wafer from '../components/Wafer.astro';
+import WaferLegend from '../components/WaferLegend.astro';
+import YtdChart from '../components/YtdChart.astro';
+import PositionCard from '../components/PositionCard.astro';
+import { portfolio } from '../lib/data';
+import { allNotes, findNote } from '../lib/notes';
+import { pct, pctp, tone, kdate, kdateDow } from '../lib/format';
+
+const notes = await allNotes();
+const model = portfolio.series.find((s) => s.role === 'model');
+const benches = portfolio.series.filter((s) => s.role === 'bench');
+const open = portfolio.positions.filter((p) => p.status === 'open');
+const closed = portfolio.positions
+  .filter((p) => p.status === 'closed')
+  .sort((a, b) => (b.exit ?? '').localeCompare(a.exit ?? ''));
+const stats = portfolio.closed_stats;
+const hero = portfolio.wafer.hero;
+const noteOf = (ref: string) => findNote(notes, ref);
+---
+<Base title="모델 포트폴리오" section="portfolio" description={`노트의 판단을 가상 비중으로 옮긴 모델 포트폴리오와 ${portfolio.year}년 누적 수익률.`}>
+  <div class="wrap pt-10 md:pt-14">
+    <header class="max-w-[46rem]">
+      <h1 class="text-[clamp(2.25rem,4.4vw,3.25rem)] font-bold tracking-[-0.04em]">모델 포트폴리오</h1>
+      <p class="mt-4 text-[17px] leading-[1.75] text-ink-2">
+        실제 운용 계좌가 아니라, 노트에 적은 판단을 가상 비중으로 옮긴 기록입니다. 배당을 반영한 공개 시세로 다시 계산하며, 수익률은 각 시장의 현지 통화 기준입니다.
+      </p>
+    </header>
+
+    <div class="mt-8 grid grid-cols-12 gap-3">
+      <section class="tile col-span-12 sm:col-span-6 lg:col-span-4">
+        <h2 class="tile-label">모델 포트폴리오 연초 대비</h2>
+        {model
+          ? <p class:list={['big-num num text-[48px]', tone(model.ytd)]}>{pct(model.ytd)}</p>
+          : <p class="text-[20px] font-semibold text-ink-2">올해 공개한 포지션 없음</p>}
+      </section>
+      {benches.map((b) => (
+        <section class="tile col-span-6 sm:col-span-3 lg:col-span-2">
+          <h2 class="tile-label">{b.label} 연초 대비</h2>
+          <p class:list={['big-num num text-[30px]', tone(b.ytd)]}>{pct(b.ytd)}</p>
+        </section>
+      ))}
+      <section class="tile col-span-6 sm:col-span-3 lg:col-span-2">
+        <h2 class="tile-label">진행 중 포지션</h2>
+        <p class="big-num num text-[30px]">{open.length}</p>
+      </section>
+      <section class="tile col-span-6 sm:col-span-3 lg:col-span-2">
+        <h2 class="tile-label">시세 기준일</h2>
+        <p class="num text-[19px] font-semibold tracking-[-0.01em]">{kdate(portfolio.asof)}</p>
+      </section>
+
+      <section class="tile col-span-12 flex flex-col">
+        <h2 class="tile-label">{portfolio.year}년 누적 수익률</h2>
+        <p class="-mt-2 mb-4 text-[13px] text-ink-3">연초 대비. 모델은 가상 비중, 비교 지수는 ETF 수정주가 기준입니다.</p>
+        <YtdChart id="pf-ytd" minHeight={360} />
+      </section>
+    </div>
+
+    <section class="mt-12">
+      <h2 class="text-[22px] font-bold tracking-[-0.02em]">진행 중</h2>
+      {open.length ? (
+        <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {open.map((p) => { const n = noteOf(p.note); return <PositionCard p={p} noteHref={n && `/notes/${n.id}/`} noteTitle={n?.data.title} />; })}
+        </div>
+      ) : (
+        <p class="empty mt-3">진행 중인 포지션이 없습니다.</p>
+      )}
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-[22px] font-bold tracking-[-0.02em]">종료</h2>
+      {stats && (
+        <p class="num mt-2 text-[15px] text-ink-2">
+          종료 {stats.n}건 중 수익 {stats.wins}건{stats.n_ex > 0 && <>, 비교 지수를 이긴 포지션 {stats.beat}건, 평균 초과수익 <span class:list={['font-semibold', tone(stats.avg_excess)]}>{pctp(stats.avg_excess)}</span></>}. 평균 보유 {stats.avg_days}일.
+        </p>
+      )}
+      {closed.length ? (
+        <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {closed.map((p) => { const n = noteOf(p.note); return <PositionCard p={p} noteHref={n && `/notes/${n.id}/`} noteTitle={n?.data.title} />; })}
+        </div>
+      ) : (
+        <p class="empty mt-3">아직 종료된 포지션이 없습니다.</p>
+      )}
+    </section>
+
+    {hero && (
+      <section class="mt-12">
+        <h2 class="text-[22px] font-bold tracking-[-0.02em]">일별 기록</h2>
+        <div class="mt-4 grid grid-cols-12 gap-3">
+          <div class="tile col-span-12 md:col-span-5 lg:col-span-4">
+            <div class="mx-auto max-w-[360px]"><Wafer id="pf-wafer" /></div>
+            <WaferLegend />
+          </div>
+          <div class="tile col-span-12 md:col-span-7 lg:col-span-8">
+            <h3 class="tile-label">월별 요약, {hero.label} 기준</h3>
+            <div class="overflow-x-auto">
+              <table class="data-table">
+                <thead><tr><th scope="col">월</th><th scope="col">거래일</th><th scope="col">상승</th><th scope="col">하락</th><th scope="col">보합</th><th scope="col">월 수익률</th></tr></thead>
+                <tbody>
+                  {portfolio.month_summary.map((m) => (
+                    <tr><th scope="row">{m.month}월</th><td>{m.days}</td><td>{m.up}</td><td>{m.down}</td><td>{m.flat}</td><td class={tone(m.ret)}>{pct(m.ret)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <details class="table-view mt-4">
+              <summary>일별 수익률 전체 보기</summary>
+              <div class="table-tall mt-2 overflow-x-auto">
+                <table class="data-table">
+                  <caption class="sr-only">일별 수익률</caption>
+                  <thead><tr><th scope="col">날짜</th>{portfolio.series.map((s) => <th scope="col">{s.short}</th>)}</tr></thead>
+                  <tbody>
+                    {[...portfolio.daily].reverse().map((row) => (
+                      <tr>
+                        <th scope="row">{kdateDow(row.date)}</th>
+                        {portfolio.series.map((s) => { const v = row.values[s.key]; return <td class={tone(v)}>{pct(v, 2)}</td>; })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+    )}
+  </div>
+</Base>

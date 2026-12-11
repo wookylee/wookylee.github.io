@@ -1,0 +1,64 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import StageBadge from '../../components/StageBadge.astro';
+import PositionCard from '../../components/PositionCard.astro';
+import { portfolio } from '../../lib/data';
+import { allNotes, findNote, type Note } from '../../lib/notes';
+import { kdate } from '../../lib/format';
+
+export async function getStaticPaths() {
+  const notes = await allNotes();
+  return notes.map((note) => ({ params: { slug: note.id }, props: { note, notes } }));
+}
+
+interface Props { note: Note; notes: Note[] }
+const { note, notes } = Astro.props;
+const { Content } = await render(note);
+const d = note.data;
+const positions = portfolio.positions.filter((p) => findNote(notes, p.note)?.id === note.id);
+// 이 노트를 링크한 다른 노트
+const backlinks = notes.filter((n) => n.id !== note.id && (n.body ?? '').includes(`/notes/${note.id}/`));
+---
+<Base title={d.title} section="notes" description={d.summary}>
+  <article class="wrap pt-8 md:pt-12">
+    <a href="/notes/" class="link text-sm text-ink-2">노트 목록</a>
+    <header class="mt-6 max-w-[44rem]">
+      <StageBadge stage={d.stage} hint />
+      <h1 class="mt-4 text-[clamp(2rem,4vw,2.9rem)] font-bold leading-[1.18] tracking-[-0.035em]">{d.title}</h1>
+      {d.summary && <p class="mt-4 text-[18px] leading-relaxed text-ink-2">{d.summary}</p>}
+      <dl class="num mt-6 flex flex-wrap gap-x-7 gap-y-2 text-sm">
+        <div class="flex gap-2"><dt class="text-ink-3">심은 날</dt><dd>{kdate(d.planted)}</dd></div>
+        {d.tended && <div class="flex gap-2"><dt class="text-ink-3">손본 날</dt><dd>{kdate(d.tended)}</dd></div>}
+      </dl>
+      {(d.tickers.length > 0 || d.tags.length > 0) && (
+        <ul class="mt-4 flex flex-wrap gap-1.5" aria-label="티커와 태그">
+          {d.tickers.map((t) => <li class="chip font-semibold text-ink">{t}</li>)}
+          {d.tags.map((t) => <li class="chip">{t}</li>)}
+        </ul>
+      )}
+    </header>
+
+    <div class="mt-10 grid gap-10 border-t border-line pt-10 lg:grid-cols-[minmax(0,44rem)_minmax(0,1fr)] lg:gap-14">
+      <div class="prose-note"><Content /></div>
+      <aside class="space-y-8">
+        {positions.length > 0 && (
+          <section>
+            <h2 class="tile-label">이 노트에서 나온 포지션</h2>
+            <div class="space-y-3">{positions.map((p) => <PositionCard p={p} compact />)}</div>
+          </section>
+        )}
+        {backlinks.length > 0 && (
+          <section>
+            <h2 class="tile-label">이 노트를 언급한 노트</h2>
+            <ul class="space-y-2">
+              {backlinks.map((b) => (
+                <li><a class="link text-[15px]" href={`/notes/${b.id}/`}>{b.data.title}</a></li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </aside>
+    </div>
+  </article>
+</Base>

@@ -1,0 +1,56 @@
+---
+import type { Position } from '../lib/data';
+import { pct, pctp, tone, kdate } from '../lib/format';
+
+interface Props { p: Position; noteHref?: string; noteTitle?: string; compact?: boolean }
+const { p, noteHref, noteTitle, compact = false } = Astro.props;
+const open = p.status === 'open';
+---
+<article class="flex h-full flex-col gap-4 rounded-2xl border border-line bg-tile-2/60 p-5" id={p.id}>
+  <header class="flex items-start justify-between gap-3">
+    <div>
+      <h3 class="text-[22px] font-bold leading-tight tracking-[-0.01em]">{p.ticker}</h3>
+      {p.name && <p class="mt-0.5 text-sm text-ink-2">{p.name}</p>}
+    </div>
+    <span class:list={['chip', open && 'border-accent/50 text-accent-ink']}>
+      <span class:list={['size-1.5 rounded-full', open ? 'bg-accent' : 'bg-ink-3']} aria-hidden="true"></span>
+      {open ? '진행 중' : '종료'}
+    </span>
+  </header>
+
+  <dl class="num flex flex-wrap gap-x-5 gap-y-1 text-sm">
+    <div class="flex gap-2"><dt class="text-ink-3">진입</dt><dd>{kdate(p.entry)}</dd></div>
+    {!open && <div class="flex gap-2"><dt class="text-ink-3">청산</dt><dd>{kdate(p.exit)}</dd></div>}
+    <div class="flex gap-2"><dt class="text-ink-3">비중</dt><dd>{Math.round(p.weight * 100)}%</dd></div>
+  </dl>
+
+  {!compact && p.evidence.length > 0 && (
+    <section>
+      <h4 class="mb-2 text-[12.5px] font-semibold text-ink-3">진입 근거</h4>
+      <dl class="space-y-1.5 text-[14.5px] leading-relaxed">
+        {p.evidence.map((e) => (
+          <div class="grid gap-x-3 sm:grid-cols-[6.5em_1fr]"><dt class="text-ink-2">{e.label}</dt><dd>{e.text}</dd></div>
+        ))}
+      </dl>
+    </section>
+  )}
+  {!compact && p.exit_rule && (
+    <section>
+      <h4 class="mb-1.5 text-[12.5px] font-semibold text-ink-3">청산 조건</h4>
+      <p class="text-[14.5px] leading-relaxed">{p.exit_rule}</p>
+    </section>
+  )}
+  {!compact && p.review && (
+    <section>
+      <h4 class="mb-1.5 text-[12.5px] font-semibold text-ink-3">회고</h4>
+      <p class="text-[14.5px] leading-relaxed">{p.review}</p>
+    </section>
+  )}
+
+  <dl class="mt-auto grid grid-cols-3 gap-3 border-t border-line pt-4">
+    <div><dt class="text-[12.5px] text-ink-3">{open ? '진입 후' : '수익률'}</dt><dd class:list={['big-num num mt-1 text-[20px]', tone(p.ret)]}>{pct(p.ret)}</dd></div>
+    <div><dt class="text-[12.5px] text-ink-3">{p.bench ?? '비교 지수'} 대비</dt><dd class:list={['big-num num mt-1 text-[20px]', tone(p.excess)]}>{pctp(p.excess)}</dd></div>
+    <div><dt class="text-[12.5px] text-ink-3">보유</dt><dd class="big-num num mt-1 text-[20px]">{p.days ?? '—'}{p.days !== null && '일'}</dd></div>
+  </dl>
+  {noteHref && <a class="link text-sm" href={noteHref}>관련 노트: {noteTitle}</a>}
+</article>

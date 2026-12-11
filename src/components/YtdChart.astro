@@ -1,0 +1,49 @@
+---
+import { portfolio, chartData } from '../lib/data';
+import { pct, tone, kdate } from '../lib/format';
+
+interface Props { id?: string; minHeight?: number; table?: boolean }
+const { id = 'ytd', minHeight = 260, table = true } = Astro.props;
+const series = portfolio.series;
+---
+{series.length ? (
+  <div class="flex h-full flex-col">
+    <ul class="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-2" aria-label="범례">
+      {series.map((s) => (
+        <li class="inline-flex items-center gap-2"><span class={`key ${s.cls}`} aria-hidden="true"></span>{s.label}</li>
+      ))}
+    </ul>
+    <div
+      class="chart-host flex-1"
+      style={`min-height:${minHeight}px`}
+      data-line-chart
+      data-source={`${id}-data`}
+      tabindex="0"
+      aria-label={`${portfolio.year}년 누적 수익률 선 차트. 좌우 화살표 키로 날짜를 옮기며 값을 볼 수 있습니다.`}
+    ></div>
+    <script type="application/json" id={`${id}-data`} set:html={JSON.stringify(chartData)} />
+    {table && (
+      <details class="table-view mt-3">
+        <summary>표로 보기</summary>
+        <div class="mt-2 overflow-x-auto">
+          <table class="data-table">
+            <caption class="sr-only">월말 기준 연초 대비 수익률</caption>
+            <thead><tr><th scope="col">월말</th>{series.map((s) => <th scope="col">{s.short}</th>)}</tr></thead>
+            <tbody>
+              {portfolio.month_rows.map((r) => (
+                <tr><th scope="row">{kdate(r.date)}</th>{r.values.map((v) => <td class={tone(v)}>{pct(v)}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    )}
+  </div>
+) : (
+  <p class="empty">아직 시세가 없습니다. 자동 갱신이 한 번 돌고 나면 차트가 그려집니다.</p>
+)}
+
+<script>
+  import { mountLineCharts } from '../scripts/line-chart';
+  mountLineCharts();
+</script>

@@ -1,0 +1,72 @@
+---
+import { portfolio } from '../lib/data';
+import { pct } from '../lib/format';
+
+interface Props { id?: string }
+const { id = 'wafer' } = Astro.props;
+const w = portfolio.wafer;
+const hero = w.hero;
+const year = portfolio.year;
+const desc = hero && portfolio.asof
+  ? `${year}년 평일 ${w.days}일을 다이 한 칸씩 배치. 기준 ${hero.label}. 상승 ${w.counts.up}일, 하락 ${w.counts.down}일, 보합 ${w.counts.flat}일, 연초 대비 ${pct(portfolio.series[0]?.ytd)}.`
+  : `${year}년 평일 ${w.days}일을 다이 한 칸씩 배치. 아직 시세 데이터가 없습니다.`;
+const ny = w.c + w.r;
+---
+<svg class="wafer" viewBox={`0 0 ${w.size} ${w.size}`} role="img" aria-labelledby={`${id}-t ${id}-d`} data-wafer data-series={hero?.label ?? ''}>
+  <title id={`${id}-t`}>{year}년 거래일 웨이퍼 맵</title>
+  <desc id={`${id}-d`}>{desc}</desc>
+  <defs><clipPath id={`${id}-clip`}><circle cx={w.c} cy={w.c} r={w.r} /></clipPath></defs>
+  <circle class="wafer-disc" cx={w.c} cy={w.c} r={w.r} />
+  <g clip-path={`url(#${id}-clip)`}>
+    {w.edges.map((e) => <rect class="die die-edge" x={e.x} y={e.y} width={w.w} height={w.w} rx="1.5" />)}
+  </g>
+  {w.dies.map((d) => {
+    if (d.k === 'spare') return <rect class="die die-spare" x={d.x} y={d.y} width={w.w} height={w.w} rx="1.5" />;
+    if (d.k === 'future') return <rect class="die die-future" x={d.x} y={d.y} width={w.w} height={w.w} rx="1.5" data-d={d.d} data-k="future" />;
+    if (d.k === 'closed') return (
+      <>
+        <rect class="die die-closed" x={d.x} y={d.y} width={w.w} height={w.w} rx="1.5" data-d={d.d} data-k="closed" />
+        <circle class="ink-dot" cx={d.x + w.w / 2} cy={d.y + w.w / 2} r="1.8" />
+      </>
+    );
+    return (
+      <rect
+        class:list={['die die-day', d.c, d.last && 'is-last']}
+        x={d.x} y={d.y} width={w.w} height={w.w} rx="1.5"
+        data-d={d.d} data-k="day" data-r={d.r} style={`--i:${d.i}`}
+      />
+    );
+  })}
+  <path class="wafer-notch" d={`M${w.c - 5} ${ny + 1} L${w.c} ${ny - 6} L${w.c + 5} ${ny + 1} Z`} />
+</svg>
+
+<script>
+  import { pct, tone, kdateDow } from '../lib/format';
+  import { showTip, hideTip } from '../scripts/tooltip';
+
+  document.querySelectorAll<SVGSVGElement>('svg[data-wafer]').forEach((svg) => {
+    let current: Element | null = null;
+    const label = svg.dataset.series ?? '';
+    svg.addEventListener('pointermove', (e) => {
+      const die = (e.target as Element).closest('[data-d]');
+      if (current && current !== die) current.classList.remove('is-hover');
+      current = die;
+      if (!die) { hideTip(); return; }
+      die.classList.add('is-hover');
+      const el = die as SVGElement;
+      const kind = el.dataset.k;
+      const r = Number(el.dataset.r);
+      const rows = kind === 'future'
+        ? [{ value: '아직', label: '지나지 않은 날' }]
+        : kind === 'closed'
+          ? [{ value: '휴장', label: '' }]
+          : [{ value: pct(r, 2), label, cls: tone(r) }];
+      showTip(kdateDow(el.dataset.d ?? ''), rows, e.clientX, e.clientY);
+    });
+    svg.addEventListener('pointerleave', () => {
+      current?.classList.remove('is-hover');
+      current = null;
+      hideTip();
+    });
+  });
+</script>

@@ -1,0 +1,27 @@
+---
+import { STAGES, type Stage } from '../lib/format';
+
+interface Props { stage: Stage; hint?: boolean }
+const { stage, hint = false } = Astro.props;
+const color = { seed: 'text-seed', sprout: 'text-sprout', evergreen: 'text-evergreen' }[stage];
+---
+<span class:list={['inline-flex items-center gap-1.5 text-[12.5px] font-semibold', color]}>
+  <svg viewBox="0 0 16 16" class="size-4" fill="currentColor" aria-hidden="true">
+    {stage === 'seed' && <ellipse cx="8" cy="10" rx="3.4" ry="2.6" />}
+    {stage === 'sprout' && (
+      <>
+        <path d="M7.4 14V8.6h1.2V14z" />
+        <path d="M8 9.2C8 6.4 6.2 4.6 3 4.6c0 2.8 1.8 4.6 5 4.6z" />
+        <path d="M8.6 8.2c0-2.6 1.7-4.3 4.6-4.3 0 2.6-1.7 4.3-4.6 4.3z" />
+      </>
+    )}
+    {stage === 'evergreen' && (
+      <>
+        <path d="M8 1.6 12.8 8H10.4l3 4H2.6l3-4H3.2z" />
+        <path d="M7.3 12h1.4v2.6H7.3z" />
+      </>
+    )}
+  </svg>
+  {STAGES[stage].label}
+  {hint && <span class="font-normal text-ink-3">{STAGES[stage].hint}</span>}
+</span>
