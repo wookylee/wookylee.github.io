@@ -3,9 +3,8 @@ import Base from '../../layouts/Base.astro';
 import IndicatorTile from '../../components/IndicatorTile.astro';
 import VolCard from '../../components/VolCard.astro';
 import NoteList from '../../components/NoteList.astro';
-import { market } from '../../lib/data';
+import { market, closesLabel } from '../../lib/data';
 import { allNotes, byKind } from '../../lib/notes';
-import { fmtDate } from '../../lib/format';
 
 const notes = byKind(await allNotes(), 'macro');
 const m = market.vol_method;
@@ -19,7 +18,7 @@ const m = market.vol_method;
   <section class="wrap" aria-labelledby="dash-h">
     <div class="sec-head">
       <h2 id="dash-h" class="h-sec">Dashboard</h2>
-      <span class="meta num">Closing data through {fmtDate(market.asof)}</span>
+      <span class="meta num">{closesLabel()}</span>
     </div>
     <div class="flex flex-col gap-9">
       {market.indicators.map((g) => (

@@ -1,7 +1,7 @@
 ---
 import '../styles/global.css';
-import { settings, portfolio, market } from '../lib/data';
-import { fmtDate, fmtStamp } from '../lib/format';
+import { settings, portfolio, market, closesLabel } from '../lib/data';
+import { fmtStamp } from '../lib/format';
 import CommandPalette from '../components/CommandPalette.astro';
 
 interface Props {
@@ -21,7 +21,6 @@ const nav = [
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const demo = portfolio.demo || market.demo;
 const stale = portfolio.stale || market.stale;
-const pricesAsOf = market.asof ?? portfolio.asof;
 ---
 <!doctype html>
 <html lang="en" data-theme="light">
@@ -99,7 +98,7 @@ const pricesAsOf = market.asof ?? portfolio.asof;
           {[...nav.slice(0, 4), { id: 'process', label: 'Process', href: '/process/' }, nav[4]].map((n) => <a href={n.href} class="quiet-link">{n.label}</a>)}
         </nav>
         <div class="flex flex-col gap-2 text-[13px] text-ink-3">
-          <span class="num">Prices as of {fmtDate(pricesAsOf)}</span>
+          {closesLabel() && <span class="num">{closesLabel()}</span>}
           <span class="num">{stale ? 'Price refresh failed; showing the last good build from' : 'Rebuilt'} {fmtStamp(market.generated ?? portfolio.generated)}</span>
           <a href={settings.github} class="quiet-link">GitHub</a>
         </div>

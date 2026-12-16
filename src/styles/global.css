@@ -30,7 +30,7 @@
   --axis: #b9c1cb;
   --focus: #f2a100;
   --shadow: 0 1px 0 rgb(12 16 22 / 0.03), 0 8px 24px -12px rgb(12 16 22 / 0.12);
-  --header: rgb(243 245 247 / 0.78);
+  --header: rgb(243 245 247 / 0.86);
 
   /* the wafer is the same object in both themes */
   --disc: #141920;
@@ -69,7 +69,7 @@
   --grid: #1a2028;
   --axis: #3a434e;
   --shadow: 0 1px 0 rgb(0 0 0 / 0.2), 0 12px 32px -16px rgb(0 0 0 / 0.6);
-  --header: rgb(11 14 18 / 0.72);
+  --header: rgb(11 14 18 / 0.82);
   --disc: #0f1318;
   --disc-edge: #262e38;
 }

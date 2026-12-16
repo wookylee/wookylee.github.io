@@ -1,9 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro';
 import CoverageTable from '../../components/CoverageTable.astro';
-import { coverage, series, THEMES, STATUSES, STATUS_HINT, market } from '../../lib/data';
+import { coverage, series, THEMES, STATUSES, STATUS_HINT, closesLabel } from '../../lib/data';
 import { allNotes, forTicker } from '../../lib/notes';
-import { pct, tone, fmtDate } from '../../lib/format';
+import { pct, tone } from '../../lib/format';
 
 const notes = await allNotes();
 const rows = coverage.map((c) => ({ ...c, s: series(c.ticker), notes: forTicker(notes, c.ticker).length }));
@@ -29,7 +29,7 @@ const anyNeg = themes.some((t) => (t.avg ?? 0) < 0);
     <div class="panel panel-pad">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="themes-h" class="text-[15px] font-semibold">Year to date by theme</h2>
-        <span class="meta num">Equal-weighted, local currency, through {fmtDate(market.asof)}</span>
+        <span class="meta num">Equal-weighted, local currency. {closesLabel()}.</span>
       </div>
       <ul class="mt-5 flex flex-col gap-2.5">
         {themes.map((t) => {

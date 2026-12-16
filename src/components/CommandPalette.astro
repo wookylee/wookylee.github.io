@@ -34,13 +34,12 @@ const items = [
 
   const score = (it: Item, q: string): number => {
     if (!q) return it.g === 'Page' ? 2 : 1;
-    const hay = `${it.t} ${it.s}`.toLowerCase();
-    const i = hay.indexOf(q);
-    if (i === 0) return 100;
-    if (i > 0) return 60 - Math.min(i, 40);
-    let k = 0;
-    for (const ch of hay) if (ch === q[k]) k += 1;
-    return k === q.length ? 10 : -1;
+    const t = it.t.toLowerCase();
+    if (t.startsWith(q)) return 100;
+    if (t.split(/[\s:,.()'-]+/).some((w) => w.startsWith(q))) return 80;
+    if (t.includes(q)) return 60;
+    if (it.s.toLowerCase().includes(q)) return 30;
+    return -1;
   };
   const render = () => {
     const q = input.value.trim().toLowerCase();

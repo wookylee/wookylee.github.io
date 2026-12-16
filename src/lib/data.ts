@@ -209,3 +209,18 @@ export const sinceLabel = (s?: PriceSeries) => {
   const [, m, d] = s.base.split('-').map(Number);
   return `since ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]} ${d}`;
 };
+
+/** Markets close at different times: say how fresh each side is. */
+export function closesLabel(): string {
+  const fmt = (x?: string | null) => {
+    if (!x) return '';
+    const [y, m, dd] = x.split('-').map(Number);
+    return `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]} ${dd}, ${y}`;
+  };
+  const us = market.series.SPY?.asof ?? portfolio.asof;
+  const asia = market.series['^KS11']?.asof;
+  if (!us && !asia) return '';
+  if (!asia || asia === us) return `Closing prices through ${fmt(us ?? asia)}`;
+  if (!us) return `Closing prices through ${fmt(asia)}`;
+  return `US closes through ${fmt(us)}, Asia through ${fmt(asia)}`;
+}
