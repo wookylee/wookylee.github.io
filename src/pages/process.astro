@@ -1,0 +1,28 @@
+---
+import { getEntry, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { settings } from '../lib/data';
+
+const page = await getEntry('pages', 'process');
+const { Content } = page ? await render(page) : { Content: null };
+---
+<Base title="Process" section="process" description={page?.data.summary}>
+  <div class="wrap grid gap-14 pb-6 pt-12 md:pt-16 lg:grid-cols-[minmax(0,720px)_1fr] lg:gap-20">
+    <article>
+      <h1 class="h-page">{page?.data.title ?? 'Process'}</h1>
+      {page?.data.summary && <p class="lede mt-5">{page.data.summary}</p>}
+      <div class="prose-note mt-10">{Content && <Content />}</div>
+    </article>
+    <aside class="lg:pt-24">
+      <h2 class="meta mb-3">The short version</h2>
+      <ul class="flex flex-col">
+        {settings.principles.map((p) => (
+          <li class="border-t border-line py-4">
+            <p class="text-[15px] font-semibold">{p.title}</p>
+            <p class="mt-1 text-[14px] leading-relaxed text-ink-2">{p.body}</p>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  </div>
+</Base>

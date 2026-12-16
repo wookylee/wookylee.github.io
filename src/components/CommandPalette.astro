@@ -1,0 +1,122 @@
+---
+import { coverage, companyId } from '../lib/data';
+import { allNotes } from '../lib/notes';
+import { KINDS } from '../lib/format';
+
+const notes = await allNotes();
+const items = [
+  ...[
+    ['Home', '/', 'Page'], ['Macro', '/macro/', 'Page'], ['Companies', '/companies/', 'Page'], ['Notes', '/notes/', 'Page'],
+    ['Model portfolio', '/portfolio/', 'Page'], ['Process', '/process/', 'Page'], ['About', '/about/', 'Page'],
+  ].map(([t, h, g]) => ({ t, h, g, s: '' })),
+  ...coverage.map((c) => ({ t: `${c.ticker}  ${c.name}`, h: `/companies/${companyId(c.ticker)}/`, g: 'Companies', s: c.theme })),
+  ...notes.map((n) => ({ t: n.data.title, h: `/notes/${n.id}/`, g: 'Writing', s: KINDS[n.data.kind].label })),
+];
+---
+<div class="cmdk" data-cmdk role="dialog" aria-modal="true" aria-label="Search the site">
+  <div class="cmdk-box">
+    <input class="cmdk-input" type="text" placeholder="Search companies, notes and pages" autocomplete="off" spellcheck="false"
+      role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list" />
+    <div class="cmdk-list" id="cmdk-list" role="listbox" aria-label="Results"></div>
+    <div class="cmdk-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div>
+  </div>
+</div>
+<script is:inline type="application/json" id="cmdk-data" set:html={JSON.stringify(items).replace(/</g, '\\u003c')} />
+<script>
+  interface Item { t: string; h: string; g: string; s: string }
+  const root = document.querySelector<HTMLElement>('[data-cmdk]')!;
+  const input = root.querySelector<HTMLInputElement>('input')!;
+  const list = root.querySelector<HTMLElement>('#cmdk-list')!;
+  const items = JSON.parse(document.getElementById('cmdk-data')!.textContent!) as Item[];
+  let shown: Item[] = [];
+  let sel = 0;
+  let lastFocus: Element | null = null;
+
+  const score = (it: Item, q: string): number => {
+    if (!q) return it.g === 'Page' ? 2 : 1;
+    const hay = `${it.t} ${it.s}`.toLowerCase();
+    const i = hay.indexOf(q);
+    if (i === 0) return 100;
+    if (i > 0) return 60 - Math.min(i, 40);
+    let k = 0;
+    for (const ch of hay) if (ch === q[k]) k += 1;
+    return k === q.length ? 10 : -1;
+  };
+  const render = () => {
+    const q = input.value.trim().toLowerCase();
+    shown = items.map((it) => ({ it, s: score(it, q) })).filter((x) => x.s >= 0)
+      .sort((a, b) => b.s - a.s).slice(0, q ? 12 : 40).map((x) => x.it);
+    if (!q) shown.sort((a, b) => ['Page', 'Companies', 'Writing'].indexOf(a.g) - ['Page', 'Companies', 'Writing'].indexOf(b.g));
+    sel = Math.min(sel, Math.max(0, shown.length - 1));
+    list.replaceChildren();
+    if (!shown.length) {
+      const e = document.createElement('div');
+      e.className = 'cmdk-empty';
+      e.textContent = 'Nothing matches. Try a ticker or a company name.';
+      list.appendChild(e);
+      input.removeAttribute('aria-activedescendant');
+      return;
+    }
+    let group = '';
+    shown.forEach((it, i) => {
+      if (!q && it.g !== group) {
+        group = it.g;
+        const g = document.createElement('div');
+        g.className = 'cmdk-group';
+        g.textContent = group;
+        list.appendChild(g);
+      }
+      const row = document.createElement('div');
+      row.className = 'cmdk-item';
+      row.id = `cmdk-${i}`;
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', String(i === sel));
+      const t = document.createElement('span');
+      t.className = 'k';
+      t.textContent = it.t;
+      const s = document.createElement('span');
+      s.className = 'sub';
+      s.textContent = q ? it.s || it.g : it.s;
+      row.append(t, s);
+      row.addEventListener('mousemove', () => { if (sel !== i) { sel = i; mark(); } });
+      row.addEventListener('click', () => go(i));
+      list.appendChild(row);
+    });
+    mark();
+  };
+  const mark = () => {
+    list.querySelectorAll('.cmdk-item').forEach((r, i) => r.setAttribute('aria-selected', String(i === sel)));
+    const cur = document.getElementById(`cmdk-${sel}`);
+    if (cur) { input.setAttribute('aria-activedescendant', cur.id); cur.scrollIntoView({ block: 'nearest' }); }
+  };
+  const go = (i: number) => { const it = shown[i]; if (it) location.href = it.h; };
+  const open = () => {
+    lastFocus = document.activeElement;
+    root.setAttribute('data-open', '');
+    document.documentElement.style.overflow = 'hidden';
+    input.value = '';
+    sel = 0;
+    render();
+    requestAnimationFrame(() => input.focus());
+  };
+  const close = () => {
+    root.removeAttribute('data-open');
+    document.documentElement.style.overflow = '';
+    (lastFocus as HTMLElement | null)?.focus?.();
+  };
+  input.addEventListener('input', () => { sel = 0; render(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(shown.length - 1, sel + 1); mark(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); mark(); }
+    else if (e.key === 'Enter') { e.preventDefault(); go(sel); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'Tab') { e.preventDefault(); }
+  });
+  root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
+  document.addEventListener('keydown', (e) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName) || (e.target as HTMLElement).isContentEditable;
+    if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); root.hasAttribute('data-open') ? close() : open(); }
+    else if (e.key === '/' && !typing && !root.hasAttribute('data-open')) { e.preventDefault(); open(); }
+  });
+  document.querySelectorAll('[data-open-search]').forEach((b) => b.addEventListener('click', open));
+</script>

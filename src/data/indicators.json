@@ -1,0 +1,168 @@
+[
+  {
+    "group": "Rates",
+    "items": [
+      {
+        "id": "us10y",
+        "ticker": "^TNX",
+        "label": "US 10-year",
+        "kind": "yield",
+        "unit": "%",
+        "decimals": 2
+      },
+      {
+        "id": "us3m",
+        "ticker": "^IRX",
+        "label": "US 3-month",
+        "kind": "yield",
+        "unit": "%",
+        "decimals": 2
+      },
+      {
+        "id": "us30y",
+        "ticker": "^TYX",
+        "label": "US 30-year",
+        "kind": "yield",
+        "unit": "%",
+        "decimals": 2
+      },
+      {
+        "id": "curve",
+        "derived": [
+          "^TNX",
+          "^IRX"
+        ],
+        "label": "Curve, 10Y less 3M",
+        "kind": "spread",
+        "unit": "bp",
+        "decimals": 0
+      }
+    ]
+  },
+  {
+    "group": "Currencies",
+    "items": [
+      {
+        "id": "dxy",
+        "ticker": "DX-Y.NYB",
+        "label": "Dollar index",
+        "decimals": 2,
+        "neutral": true
+      },
+      {
+        "id": "usdkrw",
+        "ticker": "KRW=X",
+        "label": "USD/KRW",
+        "decimals": 1,
+        "neutral": true
+      },
+      {
+        "id": "usdjpy",
+        "ticker": "JPY=X",
+        "label": "USD/JPY",
+        "decimals": 2,
+        "neutral": true
+      },
+      {
+        "id": "usdcny",
+        "ticker": "CNY=X",
+        "label": "USD/CNY",
+        "decimals": 3,
+        "neutral": true
+      }
+    ]
+  },
+  {
+    "group": "Equities",
+    "items": [
+      {
+        "id": "spx",
+        "ticker": "^GSPC",
+        "label": "S&P 500",
+        "decimals": 0
+      },
+      {
+        "id": "ndx",
+        "ticker": "^NDX",
+        "label": "Nasdaq 100",
+        "decimals": 0
+      },
+      {
+        "id": "sox",
+        "ticker": "^SOX",
+        "label": "PHLX Semiconductor",
+        "decimals": 0
+      },
+      {
+        "id": "kospi",
+        "ticker": "^KS11",
+        "label": "KOSPI",
+        "decimals": 0
+      },
+      {
+        "id": "nikkei",
+        "ticker": "^N225",
+        "label": "Nikkei 225",
+        "decimals": 0
+      },
+      {
+        "id": "hsi",
+        "ticker": "^HSI",
+        "label": "Hang Seng",
+        "decimals": 0
+      }
+    ]
+  },
+  {
+    "group": "Volatility",
+    "items": [
+      {
+        "id": "vix",
+        "ticker": "^VIX",
+        "label": "VIX",
+        "kind": "points",
+        "decimals": 2
+      },
+      {
+        "id": "move",
+        "ticker": "^MOVE",
+        "label": "MOVE (rates vol)",
+        "kind": "points",
+        "decimals": 1
+      }
+    ]
+  },
+  {
+    "group": "Commodities and crypto",
+    "items": [
+      {
+        "id": "wti",
+        "ticker": "CL=F",
+        "label": "WTI crude",
+        "decimals": 2,
+        "prefix": "$"
+      },
+      {
+        "id": "gold",
+        "ticker": "GC=F",
+        "label": "Gold",
+        "decimals": 0,
+        "prefix": "$"
+      },
+      {
+        "id": "copper",
+        "ticker": "HG=F",
+        "label": "Copper",
+        "decimals": 2,
+        "prefix": "$"
+      },
+      {
+        "id": "btc",
+        "ticker": "BTC-USD",
+        "label": "Bitcoin",
+        "decimals": 0,
+        "prefix": "$"
+      }
+    ]
+  }
+]

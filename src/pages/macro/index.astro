@@ -1,0 +1,69 @@
+---
+import Base from '../../layouts/Base.astro';
+import IndicatorTile from '../../components/IndicatorTile.astro';
+import VolCard from '../../components/VolCard.astro';
+import NoteList from '../../components/NoteList.astro';
+import { market } from '../../lib/data';
+import { allNotes, byKind } from '../../lib/notes';
+import { fmtDate } from '../../lib/format';
+
+const notes = byKind(await allNotes(), 'macro');
+const m = market.vol_method;
+---
+<Base title="Macro" section="macro" description="Rates, currencies, volatility and cycles, and what they mean for tech and semiconductor equities.">
+  <header class="wrap pb-10 pt-12 md:pt-16">
+    <h1 class="h-page">Macro</h1>
+    <p class="lede mt-5">Rates, currencies, volatility and cycles, and what they mean for technology and semiconductor equities. The dashboard refreshes from market data; the views are written by hand.</p>
+  </header>
+
+  <section class="wrap" aria-labelledby="dash-h">
+    <div class="sec-head">
+      <h2 id="dash-h" class="h-sec">Dashboard</h2>
+      <span class="meta num">Closing data through {fmtDate(market.asof)}</span>
+    </div>
+    <div class="flex flex-col gap-9">
+      {market.indicators.map((g) => (
+        <div>
+          <h3 class="meta mb-3">{g.group}</h3>
+          <div class:list={['grid grid-cols-2 gap-3', g.items.length === 6 ? 'md:grid-cols-3 xl:grid-cols-6' : 'md:grid-cols-4']}>
+            {g.items.map((i) => <IndicatorTile item={i} />)}
+          </div>
+        </div>
+      ))}
+    </div>
+    <p class="meta mt-5 max-w-[70ch] leading-relaxed">Yields and spreads move in basis points; VIX and MOVE in points; everything else in percent. Gains are not colored for yields and volatility, where up is not good or bad on its own.</p>
+  </section>
+
+  <section class="section mt-10" aria-labelledby="vol-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="vol-h" class="h-sec">Volatility regime</h2>
+      </div>
+      <p class="lede -mt-2 mb-8 text-[16px]">Vol-targeting money sells when realised volatility rises, whatever the news. This is the read I use to know when that pressure is on.</p>
+      {market.vol.length ? (
+        <div class="grid gap-4 lg:grid-cols-3">
+          {market.vol.map((v) => <VolCard v={v} />)}
+        </div>
+      ) : <p class="empty">Appears after the first data run.</p>}
+      <details class="mt-6 max-w-[78ch] text-[14px] text-ink-2">
+        <summary class="cursor-pointer text-ink">How the regime is set</summary>
+        <p class="mt-3 leading-relaxed">
+          Realised volatility over the last {m.window} trading days is ranked against the trailing {m.lookback} days (about two years).
+          At or above the {m.hi}th percentile is high, at or below the {m.lo}th is low, in between is normal.
+          A regime only flips after {m.confirm} straight days in the new band, so one noisy day does not count, and it is called new for its first {m.new_days} trading days.
+          CVaR 95 is the average of the worst 5% of daily returns over the same two years. Same method as my <span class="whitespace-nowrap">vol_phase.py</span> tool.
+        </p>
+      </details>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="views-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="views-h" class="h-sec">Views</h2>
+        <span class="meta">{notes.length} written</span>
+      </div>
+      {notes.length ? <NoteList notes={notes} showKind={false} /> : <p class="empty">No macro views yet. Docs in the Drive Macro folder show up here.</p>}
+    </div>
+  </section>
+</Base>

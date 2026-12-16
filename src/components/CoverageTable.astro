@@ -1,0 +1,128 @@
+---
+import type { Company, PriceSeries } from '../lib/data';
+import { STATUSES, THEMES, STATUS_HINT, companyId, weeklyCloses } from '../lib/data';
+import { pct, price, tone } from '../lib/format';
+import Spark from './Spark.astro';
+
+export interface Row extends Company { s?: PriceSeries; notes: number }
+interface Props { rows: Row[]; compact?: boolean; id?: string }
+const { rows, compact = false, id = 'coverage' } = Astro.props;
+const themes = THEMES.filter((t) => rows.some((r) => r.theme === t));
+const statusOrder = (s: string) => Math.max(0, STATUSES.indexOf(s as (typeof STATUSES)[number]));
+---
+<div data-coverage={id}>
+  {!compact && (
+    <div class="mb-6 flex flex-col gap-3">
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Filter by theme">
+        <button type="button" class="chip" data-theme-filter="" aria-pressed="true">All themes <span class="count">{rows.length}</span></button>
+        {themes.map((t) => <button type="button" class="chip" data-theme-filter={t} aria-pressed="false">{t} <span class="count">{rows.filter((r) => r.theme === t).length}</span></button>)}
+      </div>
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by status">
+        <button type="button" class="chip" data-status-filter="" aria-pressed="true">Any status</button>
+        {STATUSES.filter((s) => rows.some((r) => r.status === s)).map((s) => (
+          <button type="button" class="chip" data-status-filter={s} aria-pressed="false" title={STATUS_HINT[s]}><span class="status" data-s={s}>{s}</span></button>
+        ))}
+        <span class="meta ml-auto" data-count aria-live="polite">{rows.length} companies</span>
+      </div>
+    </div>
+  )}
+  <div class="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
+    <table class="table min-w-[560px]">
+      <thead>
+        <tr>
+          <th scope="col"><button type="button" data-sort="name">Company</button></th>
+          {!compact && <th scope="col" class="hidden lg:table-cell"><button type="button" data-sort="theme">Theme</button></th>}
+          <th scope="col"><button type="button" data-sort="status">Status</button></th>
+          <th scope="col" class="r hidden sm:table-cell">Last</th>
+          <th scope="col" class="r"><button type="button" data-sort="d1">1D</button></th>
+          <th scope="col" class="r"><button type="button" data-sort="ytd">YTD</button></th>
+          <th scope="col" class="r hidden md:table-cell">1Y</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr class="row-link" data-theme={r.theme} data-status={r.status}
+            data-name={r.name.toLowerCase()} data-theme-key={r.theme} data-status-key={statusOrder(r.status)}
+            data-d1={r.s?.chg1d ?? ''} data-ytd={r.s?.ytd ?? ''}>
+            <td class="max-w-[420px]">
+              <a href={`/companies/${companyId(r.ticker)}/`} class="group flex flex-col">
+                <span class="flex items-baseline gap-2">
+                  <span class="ticker text-[14px]">{r.ticker}</span>
+                  <span class="truncate text-ink-2 group-hover:text-ink">{r.name}</span>
+                  {r.notes > 0 && <svg class="shrink-0 self-center text-ink-3" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" role="img" aria-label={`In ${r.notes} note${r.notes > 1 ? 's' : ''}`}><title>{`In ${r.notes} note${r.notes > 1 ? 's' : ''}`}</title><path d="M3 1.5h4l2.5 2.5v6.5h-6.5z" stroke-linejoin="round" /><path d="M4.6 6.4h3M4.6 8.2h3" stroke-linecap="round" /></svg>}
+                </span>
+                {!compact && <span class="meta mt-0.5 line-clamp-1 hidden sm:block">{r.why}</span>}
+              </a>
+            </td>
+            {!compact && <td class="hidden text-[13px] text-ink-2 lg:table-cell">{r.theme}</td>}
+            <td><span class="status" data-s={r.status} title={STATUS_HINT[r.status]}>{r.status}</span></td>
+            <td class="r num hidden text-ink-2 sm:table-cell">{price(r.s?.last)}</td>
+            <td class:list={['r num', tone(r.s?.chg1d)]}>{pct(r.s?.chg1d, 1, true)}</td>
+            <td class:list={['r num font-[560]', tone(r.s?.ytd)]}>{pct(r.s?.ytd, 1, true)}</td>
+            <td class="r hidden md:table-cell"><div class="ml-auto w-[96px]"><Spark values={weeklyCloses(r.s)} width={96} height={24} /></div></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  {!compact && <p class="meta mt-4 flex items-center gap-1.5"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M3 1.5h4l2.5 2.5v6.5h-6.5z" stroke-linejoin="round" /><path d="M4.6 6.4h3M4.6 8.2h3" stroke-linecap="round" /></svg> appears in my notes. Prices in local currency, dividend-adjusted.</p>}
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-coverage]').forEach((root) => {
+    const body = root.querySelector('tbody')!;
+    const rows = [...body.querySelectorAll<HTMLTableRowElement>('tr')];
+    let theme = '';
+    let status = '';
+    const apply = () => {
+      let n = 0;
+      for (const r of rows) {
+        const show = (!theme || r.dataset.theme === theme) && (!status || r.dataset.status === status);
+        r.hidden = !show;
+        if (show) n += 1;
+      }
+      const c = root.querySelector('[data-count]');
+      if (c) c.textContent = `${n} ${n === 1 ? 'company' : 'companies'}`;
+    };
+    root.querySelectorAll<HTMLButtonElement>('[data-theme-filter]').forEach((b) => b.addEventListener('click', () => {
+      theme = b.dataset.themeFilter ?? '';
+      root.querySelectorAll('[data-theme-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      apply();
+    }));
+    root.querySelectorAll<HTMLButtonElement>('[data-status-filter]').forEach((b) => b.addEventListener('click', () => {
+      status = b.dataset.statusFilter ?? '';
+      root.querySelectorAll('[data-status-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      apply();
+    }));
+    let sortKey = '';
+    let dir = 1;
+    root.querySelectorAll<HTMLButtonElement>('th button[data-sort]').forEach((b) => b.addEventListener('click', () => {
+      const key = b.dataset.sort!;
+      const numeric = key === 'd1' || key === 'ytd';
+      dir = key === sortKey ? -dir : numeric ? -1 : 1; // numbers start high-to-low, text A-to-Z
+      sortKey = key;
+      root.querySelectorAll('th').forEach((x) => x.removeAttribute('aria-sort'));
+      b.closest('th')!.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending');
+      const val = (r: HTMLTableRowElement): number | string => {
+        if (numeric) { const v = r.dataset[key]; return v === '' || v === undefined ? NaN : Number(v); }
+        if (key === 'status') return Number(r.dataset.statusKey);
+        return (key === 'theme' ? r.dataset.themeKey : r.dataset.name) ?? '';
+      };
+      rows.sort((a, c) => {
+        const x = val(a);
+        const y = val(c);
+        if (typeof x === 'number' && typeof y === 'number') {
+          if (Number.isNaN(x)) return 1;
+          if (Number.isNaN(y)) return -1;
+          return (x - y) * dir;
+        }
+        return String(x).localeCompare(String(y)) * dir;
+      });
+      body.append(...rows);
+    }));
+    rows.forEach((r) => r.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('a')) return;
+      r.querySelector('a')?.click();
+    }));
+  });
+</script>

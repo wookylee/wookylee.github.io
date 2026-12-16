@@ -2,71 +2,129 @@
 import { portfolio } from '../lib/data';
 import { pct } from '../lib/format';
 
-interface Props { id?: string }
-const { id = 'wafer' } = Astro.props;
+interface Props { id?: string; animate?: boolean }
+const { id = 'wafer', animate = false } = Astro.props;
 const w = portfolio.wafer;
 const hero = w.hero;
 const year = portfolio.year;
 const desc = hero && portfolio.asof
-  ? `${year}년 평일 ${w.days}일을 다이 한 칸씩 배치. 기준 ${hero.label}. 상승 ${w.counts.up}일, 하락 ${w.counts.down}일, 보합 ${w.counts.flat}일, 연초 대비 ${pct(portfolio.series[0]?.ytd)}.`
-  : `${year}년 평일 ${w.days}일을 다이 한 칸씩 배치. 아직 시세 데이터가 없습니다.`;
+  ? `Each of the ${w.days} weekdays in ${year} is one die, colored by ${hero.label}'s return that day. ${w.counts.up} up days, ${w.counts.down} down days, ${w.counts.flat} flat. Year to date ${pct(portfolio.series[0]?.ytd)}.`
+  : `Each of the ${w.days} weekdays in ${year} is one die. No price data yet.`;
 const ny = w.c + w.r;
+const last = w.dies.find((d) => d.last);
 ---
-<svg class="wafer" viewBox={`0 0 ${w.size} ${w.size}`} role="img" aria-labelledby={`${id}-t ${id}-d`} data-wafer data-series={hero?.label ?? ''}>
-  <title id={`${id}-t`}>{year}년 거래일 웨이퍼 맵</title>
-  <desc id={`${id}-d`}>{desc}</desc>
-  <defs><clipPath id={`${id}-clip`}><circle cx={w.c} cy={w.c} r={w.r} /></clipPath></defs>
-  <circle class="wafer-disc" cx={w.c} cy={w.c} r={w.r} />
-  <g clip-path={`url(#${id}-clip)`}>
-    {w.edges.map((e) => <rect class="die die-edge" x={e.x} y={e.y} width={w.w} height={w.w} rx="1.5" />)}
-  </g>
-  {w.dies.map((d) => {
-    if (d.k === 'spare') return <rect class="die die-spare" x={d.x} y={d.y} width={w.w} height={w.w} rx="1.5" />;
-    if (d.k === 'future') return <rect class="die die-future" x={d.x} y={d.y} width={w.w} height={w.w} rx="1.5" data-d={d.d} data-k="future" />;
-    if (d.k === 'closed') return (
-      <>
-        <rect class="die die-closed" x={d.x} y={d.y} width={w.w} height={w.w} rx="1.5" data-d={d.d} data-k="closed" />
-        <circle class="ink-dot" cx={d.x + w.w / 2} cy={d.y + w.w / 2} r="1.8" />
-      </>
-    );
-    return (
-      <rect
-        class:list={['die die-day', d.c, d.last && 'is-last']}
-        x={d.x} y={d.y} width={w.w} height={w.w} rx="1.5"
-        data-d={d.d} data-k="day" data-r={d.r} style={`--i:${d.i}`}
-      />
-    );
-  })}
-  <path class="wafer-notch" d={`M${w.c - 5} ${ny + 1} L${w.c} ${ny - 6} L${w.c + 5} ${ny + 1} Z`} />
-</svg>
+<div class:list={['wafer', animate && 'will-scan']} data-wafer data-series={hero?.label ?? ''}>
+  <svg viewBox={`-4 -4 ${w.size + 8} ${w.size + 8}`} role="img" aria-labelledby={`${id}-t ${id}-d`}>
+    <title id={`${id}-t`}>{year} trading days as a wafer map</title>
+    <desc id={`${id}-d`}>{desc}</desc>
+    <defs>
+      <clipPath id={`${id}-clip`}><circle cx={w.c} cy={w.c} r={w.r} /></clipPath>
+      <radialGradient id={`${id}-sheen`} cx="38%" cy="30%" r="80%">
+        <stop offset="0" stop-color="#ffffff" stop-opacity="0.09" />
+        <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.015" />
+        <stop offset="1" stop-color="#000000" stop-opacity="0.18" />
+      </radialGradient>
+    </defs>
+    <circle class="disc" cx={w.c} cy={w.c} r={w.r} />
+    <g clip-path={`url(#${id}-clip)`}>
+      {w.edges.map((e) => <rect class="edge-die" x={e.x} y={e.y} width={w.w} height={w.w} rx="1.2" />)}
+    </g>
+    <g class="dies">
+      {w.dies.map((d) => {
+        if (d.k === 'spare') return <rect class="die die-spare" x={d.x} y={d.y} width={w.w} height={w.w} rx="1.2" />;
+        if (d.k === 'future') return <rect class="die die-future" x={d.x + 0.4} y={d.y + 0.4} width={w.w - 0.8} height={w.w - 0.8} rx="1" />;
+        if (d.k === 'closed') return (
+          <g class="die" data-i={d.i}>
+            <rect class="die-closed" x={d.x} y={d.y} width={w.w} height={w.w} rx="1.2" />
+            <circle class="closed-dot" cx={d.x + w.w / 2} cy={d.y + w.w / 2} r="1.5" />
+          </g>
+        );
+        return <rect class:list={['die', d.c]} x={d.x} y={d.y} width={w.w} height={w.w} rx="1.2" data-i={d.i} />;
+      })}
+    </g>
+    <circle cx={w.c} cy={w.c} r={w.r} fill={`url(#${id}-sheen)`} pointer-events="none" />
+    <circle class="rim" cx={w.c} cy={w.c} r={w.r} />
+    {last && <rect class="today" x={last.x - 1.6} y={last.y - 1.6} width={w.w + 3.2} height={w.w + 3.2} rx="2.4" />}
+    <g class="probe-g" opacity="0" pointer-events="none">
+      <line class="probe-arm" x1={w.c} y1={-2} x2={w.c} y2={w.c} />
+      <circle class="probe" cx={w.c} cy={w.c} r="2.6" />
+    </g>
+    <path class="notch" d={`M${w.c - 5.5} ${ny + 2} L${w.c} ${ny - 6} L${w.c + 5.5} ${ny + 2} Z`} />
+    <g class="hits">
+      {w.dies.map((d) => (d.k === 'day' || d.k === 'closed' || d.k === 'future') && (
+        <rect class="hit" x={d.x - 0.8} y={d.y - 0.8} width={w.w + 1.6} height={w.w + 1.6} data-d={d.d} data-k={d.k} data-r={d.r} />
+      ))}
+    </g>
+    <rect class="focus-ring" width={w.w + 2.4} height={w.w + 2.4} rx="2.2" />
+  </svg>
+</div>
 
 <script>
-  import { pct, tone, kdateDow } from '../lib/format';
+  import { pct, fmtDateDow } from '../lib/format';
   import { showTip, hideTip } from '../scripts/tooltip';
 
-  document.querySelectorAll<SVGSVGElement>('svg[data-wafer]').forEach((svg) => {
-    let current: Element | null = null;
-    const label = svg.dataset.series ?? '';
+  document.querySelectorAll<HTMLElement>('[data-wafer]').forEach((root) => {
+    const svg = root.querySelector('svg')!;
+    const ring = svg.querySelector<SVGRectElement>('.focus-ring')!;
+    const label = root.dataset.series ?? '';
+
     svg.addEventListener('pointermove', (e) => {
-      const die = (e.target as Element).closest('[data-d]');
-      if (current && current !== die) current.classList.remove('is-hover');
-      current = die;
-      if (!die) { hideTip(); return; }
-      die.classList.add('is-hover');
-      const el = die as SVGElement;
-      const kind = el.dataset.k;
-      const r = Number(el.dataset.r);
+      const hit = (e.target as Element).closest<SVGRectElement>('.hit');
+      if (!hit) { ring.classList.remove('on'); hideTip(); return; }
+      ring.setAttribute('x', String(Number(hit.getAttribute('x')) - 0.4));
+      ring.setAttribute('y', String(Number(hit.getAttribute('y')) - 0.4));
+      ring.classList.add('on');
+      const kind = hit.dataset.k;
+      const r = Number(hit.dataset.r);
       const rows = kind === 'future'
-        ? [{ value: '아직', label: '지나지 않은 날' }]
+        ? [{ value: 'Not yet', label: 'Still to come' }]
         : kind === 'closed'
-          ? [{ value: '휴장', label: '' }]
-          : [{ value: pct(r, 2), label, cls: tone(r) }];
-      showTip(kdateDow(el.dataset.d ?? ''), rows, e.clientX, e.clientY);
+          ? [{ value: 'Closed', label: 'Market holiday' }]
+          : [{ value: pct(r, 2, true), label }];
+      showTip(fmtDateDow(hit.dataset.d ?? ''), rows, e.clientX, e.clientY);
     });
-    svg.addEventListener('pointerleave', () => {
-      current?.classList.remove('is-hover');
-      current = null;
-      hideTip();
-    });
+    svg.addEventListener('pointerleave', () => { ring.classList.remove('on'); hideTip(); });
+
+    // The probe walks the wafer once, die by die, up to today.
+    if (!root.classList.contains('will-scan') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dies = [...svg.querySelectorAll<SVGElement>('.dies [data-i]')].sort((a, b) => Number(a.dataset.i) - Number(b.dataset.i));
+    if (!dies.length) return;
+    const probe = svg.querySelector<SVGGElement>('.probe-g')!;
+    const head = probe.querySelector('circle')!;
+    const arm = probe.querySelector('line')!;
+    dies.forEach((d) => d.style.opacity = '0.08');
+    const run = () => {
+      const t0 = performance.now();
+      const dur = Math.min(1700, 380 + dies.length * 5.5);
+      probe.setAttribute('opacity', '1');
+      let shown = 0;
+      const frame = (t: number) => {
+        const p = Math.min(1, (t - t0) / dur);
+        const eased = 1 - Math.pow(1 - p, 2);
+        const upto = Math.floor(eased * dies.length);
+        for (; shown < upto; shown += 1) {
+          const d = dies[shown];
+          d.style.transition = 'opacity .35s ease-out';
+          d.style.opacity = '';
+        }
+        const cur = dies[Math.max(0, Math.min(dies.length - 1, upto - 1))];
+        const box = (cur.tagName === 'g' ? cur.querySelector('rect')! : cur) as SVGRectElement;
+        const cx = Number(box.getAttribute('x')) + Number(box.getAttribute('width')) / 2;
+        const cy = Number(box.getAttribute('y')) + Number(box.getAttribute('height')) / 2;
+        head.setAttribute('cx', String(cx)); head.setAttribute('cy', String(cy));
+        arm.setAttribute('x1', String(cx)); arm.setAttribute('x2', String(cx)); arm.setAttribute('y2', String(cy));
+        if (p < 1) requestAnimationFrame(frame);
+        else {
+          for (; shown < dies.length; shown += 1) dies[shown].style.opacity = '';
+          probe.style.transition = 'opacity .6s';
+          probe.setAttribute('opacity', '0');
+        }
+      };
+      requestAnimationFrame(frame);
+    };
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { io.disconnect(); setTimeout(run, 180); }
+    }, { threshold: 0.35 });
+    io.observe(root);
   });
 </script>

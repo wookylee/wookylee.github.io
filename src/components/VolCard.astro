@@ -1,0 +1,41 @@
+---
+import type { VolRead } from '../lib/data';
+import { market } from '../lib/data';
+import { pct, fmtDate } from '../lib/format';
+import LineChart from './LineChart.astro';
+
+interface Props { v: VolRead; chart?: boolean }
+const { v, chart = true } = Astro.props;
+const m = market.vol_method;
+const STATE = { high: 'High volatility', mid: 'Normal volatility', low: 'Low volatility' } as const;
+const ord = (n: number | null) => {
+  if (n === null) return '—';
+  const r = Math.round(n);
+  const s = r % 100 >= 11 && r % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][r % 10] ?? 'th';
+  return `${r}${s}`;
+};
+const data = { kind: 'level', unit: 'pctile', yDomain: [0, 100], refLines: [m.lo, m.hi], dates: v.chart.d,
+  series: [{ key: v.ticker, label: `${v.ticker} vol percentile`, short: v.ticker, cls: 'k-b1', values: v.chart.pct }] };
+---
+<article class="panel panel-pad flex flex-col gap-4">
+  <header class="flex items-start justify-between gap-3">
+    <div>
+      <h3 class="text-[15px] font-semibold">{v.label}</h3>
+      <p class="meta mt-0.5">60-day realised vol, ranked over 2 years</p>
+    </div>
+    <span class:list={['tag whitespace-nowrap', v.state === 'high' && '!bg-accent-soft !text-accent-ink']}>{STATE[v.state]}</span>
+  </header>
+  <dl class="grid grid-cols-3 gap-3 text-[13px]">
+    <div><dt class="meta">Percentile</dt><dd class="num mt-0.5 text-[20px] font-[560]">{ord(v.pct)}</dd></div>
+    <div><dt class="meta">Realised vol</dt><dd class="num mt-0.5 text-[20px] font-[560]">{pct(v.rv, 0)}</dd></div>
+    <div><dt class="meta">1-day CVaR 95</dt><dd class="num mt-0.5 text-[20px] font-[560]">{pct(v.cvar95, 1)}</dd></div>
+  </dl>
+  <p class="text-[13.5px] leading-relaxed text-ink-2">
+    {v.phase === 'new' ? 'New' : 'Sustained'} regime, {v.age} trading days since {fmtDate(v.since)}.
+    {v.pending ? ` ${v.pending.days} of ${m.confirm} days toward a flip to ${v.pending.to}.` : ' No flip pending.'}
+  </p>
+  {chart && v.chart.d.length > 5 && (
+    <LineChart id={`vol-${v.ticker.toLowerCase()}`} data={data} height={150}
+      label={`${v.ticker} volatility percentile over the past year, with bands at the ${m.lo}th and ${m.hi}th percentile`} />
+  )}
+</article>

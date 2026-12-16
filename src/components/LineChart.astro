@@ -1,0 +1,31 @@
+---
+// Host for the shared chart engine (src/scripts/line-chart.ts).
+interface Props {
+  id: string;
+  data: Record<string, unknown>;
+  label: string;
+  height?: number;
+  legend?: { label: string; cls: string }[];
+  ranges?: string[];
+}
+const { id, data, label, height = 300, legend = [], ranges = [] } = Astro.props;
+const current = (data.range as string | undefined) ?? ranges[0];
+---
+<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+  {legend.length > 0 && (
+    <ul class="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2">
+      {legend.map((l) => <li class="flex items-center gap-2"><i class:list={['swatch', l.cls]} aria-hidden="true" />{l.label}</li>)}
+    </ul>
+  )}
+  {ranges.length > 1 && (
+    <div class="flex gap-1" data-range-for={id} role="group" aria-label="Range">
+      {ranges.map((r) => <button type="button" class="chip h-[26px] px-2.5 text-[12.5px]" data-range={r} aria-pressed={String(r === current)}>{r}</button>)}
+    </div>
+  )}
+</div>
+<div id={id} class="chart-host mt-3" style={`height:${height}px`} data-line-chart data-source={`${id}-data`} tabindex="0" role="img" aria-label={label}></div>
+<script is:inline type="application/json" id={`${id}-data`} set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+<script>
+  import { mountLineCharts } from '../scripts/line-chart';
+  mountLineCharts();
+</script>

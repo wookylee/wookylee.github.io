@@ -1,11 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 ---
-<Base title="페이지를 찾을 수 없습니다">
-  <section class="wrap pt-16 md:pt-24">
-    <h1 class="text-[clamp(2rem,4vw,3rem)] font-bold tracking-[-0.04em]">페이지를 찾을 수 없습니다</h1>
-    <p class="mt-4 max-w-[36rem] text-[17px] leading-relaxed text-ink-2">
-      주소가 바뀌었거나 아직 올리지 않은 글입니다. <a class="link" href="/notes/">노트 목록</a>에서 찾아보거나 <a class="link" href="/">첫 화면</a>으로 돌아가세요.
-    </p>
-  </section>
+<Base title="Not found">
+  <div class="wrap flex flex-col items-start gap-6 py-24">
+    <p class="ticker text-accent-ink">404</p>
+    <h1 class="h-page">That page is not on this wafer.</h1>
+    <p class="lede">The address may have changed. Search with <kbd>⌘</kbd> <kbd>K</kbd>, or start from the home page.</p>
+    <a href="/" class="btn btn-ink">Go home</a>
+  </div>
 </Base>

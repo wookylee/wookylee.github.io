@@ -1,76 +1,66 @@
 ---
 import Base from '../../layouts/Base.astro';
+import NoteList from '../../components/NoteList.astro';
 import StageBadge from '../../components/StageBadge.astro';
 import { allNotes } from '../../lib/notes';
-import { kdate, STAGES, type Stage } from '../../lib/format';
+import { STAGES, KINDS, type Stage, type Kind } from '../../lib/format';
 
 const notes = await allNotes();
+const kinds = Object.keys(KINDS) as Kind[];
 const stages = Object.keys(STAGES) as Stage[];
-const count = (s: Stage) => notes.filter((n) => n.data.stage === s).length;
 ---
-<Base title="노트" section="notes" description="시장과 기업에 대한 판단을 단계별로 키워 가는 노트.">
-  <div class="wrap pt-10 md:pt-14">
-    <header class="max-w-[44rem]">
-      <h1 class="text-[clamp(2.25rem,4.4vw,3.25rem)] font-bold tracking-[-0.04em]">노트</h1>
-      <p class="mt-4 text-[17px] leading-[1.75] text-ink-2">
-        날짜순 블로그가 아니라 정원처럼 키웁니다. 처음 떠오른 생각은 씨앗, 숫자를 붙여 검증하는 중이면 새싹, 확정된 thesis는 상록입니다.
-      </p>
-    </header>
-
-    <div class="mt-8 flex flex-wrap gap-2" role="group" aria-label="단계로 거르기" data-note-filter>
-      <button type="button" class="chip cursor-pointer aria-pressed:border-accent aria-pressed:text-ink" data-stage="all" aria-pressed="true">
-        전체 <span class="num text-ink-3">{notes.length}</span>
-      </button>
+<Base title="Notes" section="notes" description="Everything I write, tended over time: macro views, company write-ups and notes.">
+  <header class="wrap pb-10 pt-12 md:pt-16">
+    <h1 class="h-page">Notes</h1>
+    <p class="lede mt-5">Everything I write, tended over time rather than posted and forgotten. Each note carries its stage, so you can tell a first idea from a settled view.</p>
+    <dl class="mt-8 grid gap-5 sm:grid-cols-3">
       {stages.map((s) => (
-        <button type="button" class="chip cursor-pointer aria-pressed:border-accent aria-pressed:text-ink" data-stage={s} aria-pressed="false">
-          {STAGES[s].label} <span class="num text-ink-3">{count(s)}</span>
-        </button>
+        <div>
+          <dt class="flex items-center gap-2"><StageBadge stage={s} /><span class="meta num">{notes.filter((n) => n.data.stage === s).length}</span></dt>
+          <dd class="meta mt-1">{STAGES[s].hint}</dd>
+        </div>
       ))}
-    </div>
+    </dl>
+  </header>
 
-    {notes.length ? (
-      <ol class="mt-5 grid gap-3 md:grid-cols-2" data-note-list>
-        {notes.map((n) => (
-          <li data-stage={n.data.stage}>
-            <a href={`/notes/${n.id}/`} class="tile flex h-full flex-col gap-3">
-              <div class="flex items-center justify-between gap-3">
-                <StageBadge stage={n.data.stage} />
-                <span class="num text-[12.5px] text-ink-3">손본 날 {kdate(n.data.tended ?? n.data.planted)}</span>
-              </div>
-              <h2 class="text-[20px] font-bold leading-snug tracking-[-0.02em]">{n.data.title}</h2>
-              {n.data.summary && <p class="text-[15px] leading-relaxed text-ink-2">{n.data.summary}</p>}
-              {(n.data.tickers.length > 0 || n.data.tags.length > 0) && (
-                <ul class="mt-auto flex flex-wrap gap-1.5 pt-1">
-                  {n.data.tickers.map((t) => <li class="chip font-semibold text-ink">{t}</li>)}
-                  {n.data.tags.map((t) => <li class="chip">{t}</li>)}
-                </ul>
-              )}
-            </a>
-          </li>
-        ))}
-      </ol>
-    ) : (
-      <p class="empty mt-6">아직 올린 노트가 없습니다.</p>
-    )}
-    <p class="empty mt-6 hidden" data-note-empty>이 단계의 노트가 아직 없습니다.</p>
-  </div>
+  <section class="wrap" data-notes>
+    <div class="mb-2 flex flex-wrap items-center gap-2" role="group" aria-label="Filter notes">
+      <button type="button" class="chip" data-k="" aria-pressed="true">All <span class="count">{notes.length}</span></button>
+      {kinds.map((k) => {
+        const n = notes.filter((x) => x.data.kind === k).length;
+        return n > 0 && <button type="button" class="chip" data-k={k} aria-pressed="false">{KINDS[k].label} <span class="count">{n}</span></button>;
+      })}
+      <span class="mx-1 hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
+      {stages.map((s) => <button type="button" class="chip" data-s={s} aria-pressed="false">{STAGES[s].label}</button>)}
+    </div>
+    <NoteList notes={notes} />
+    <p class="empty mt-6" data-none hidden>No notes match both filters.</p>
+  </section>
 </Base>
 
 <script>
-  const group = document.querySelector<HTMLElement>('[data-note-filter]');
-  const items = document.querySelectorAll<HTMLElement>('[data-note-list] > li');
-  const empty = document.querySelector<HTMLElement>('[data-note-empty]');
-  group?.addEventListener('click', (e) => {
-    const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-stage]');
-    if (!btn) return;
-    const stage = btn.dataset.stage;
-    group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-    let shown = 0;
-    items.forEach((li) => {
-      const show = stage === 'all' || li.dataset.stage === stage;
+  const root = document.querySelector<HTMLElement>('[data-notes]')!;
+  let kind = '';
+  let stage = '';
+  const items = [...root.querySelectorAll<HTMLElement>('li[data-kind]')];
+  const apply = () => {
+    let n = 0;
+    for (const li of items) {
+      const show = (!kind || li.dataset.kind === kind) && (!stage || li.dataset.stage === stage);
       li.hidden = !show;
-      if (show) shown += 1;
-    });
-    empty?.classList.toggle('hidden', shown > 0);
-  });
+      if (show) n += 1;
+    }
+    root.querySelector<HTMLElement>('[data-none]')!.hidden = n > 0;
+  };
+  root.querySelectorAll<HTMLButtonElement>('button[data-k]').forEach((b) => b.addEventListener('click', () => {
+    kind = b.dataset.k ?? '';
+    root.querySelectorAll('button[data-k]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    apply();
+  }));
+  root.querySelectorAll<HTMLButtonElement>('button[data-s]').forEach((b) => b.addEventListener('click', () => {
+    const next = b.dataset.s ?? '';
+    stage = stage === next ? '' : next;
+    root.querySelectorAll('button[data-s]').forEach((x) => x.setAttribute('aria-pressed', String((x as HTMLElement).dataset.s === stage)));
+    apply();
+  }));
 </script>

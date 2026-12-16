@@ -2,17 +2,31 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 
 export type Note = CollectionEntry<'notes'>;
 
-/** 최근에 손본 순서 */
+const tended = (n: Note) => (n.data.tended ?? n.data.planted).getTime();
+
 export async function allNotes(): Promise<Note[]> {
-  const notes = await getCollection('notes');
-  return notes.sort(
-    (a, b) => +(b.data.tended ?? b.data.planted) - +(a.data.tended ?? a.data.planted) || a.data.title.localeCompare(b.data.title),
-  );
+  return (await getCollection('notes')).sort((a, b) => tended(b) - tended(a));
 }
 
-/** positions 시트의 '관련 노트' 칸: 노트 주소(slug)나 문서 제목 둘 다 받는다 */
-export function findNote(notes: Note[], ref: string | null | undefined): Note | undefined {
-  const r = (ref ?? '').trim();
-  if (!r) return undefined;
-  return notes.find((n) => n.id === r || n.data.title.trim() === r);
+export function byKind(notes: Note[], kind: Note['data']['kind']): Note[] {
+  return notes.filter((n) => n.data.kind === kind);
 }
+
+export function forTicker(notes: Note[], ticker: string): Note[] {
+  const t = ticker.toUpperCase();
+  return notes.filter((n) => n.data.tickers.some((x) => x.toUpperCase() === t));
+}
+
+export function findNote(notes: Note[], ref?: string | null): Note | undefined {
+  if (!ref) return undefined;
+  const r = ref.trim().toLowerCase();
+  return notes.find((n) => n.id === r || n.data.title.toLowerCase() === r);
+}
+
+/** Notes whose body links to this note. */
+export function backlinks(notes: Note[], target: Note): Note[] {
+  const needle = `/notes/${target.id}/`;
+  return notes.filter((n) => n.id !== target.id && (n.body ?? '').includes(needle));
+}
+
+export const lastTended = (n: Note) => n.data.tended ?? n.data.planted;

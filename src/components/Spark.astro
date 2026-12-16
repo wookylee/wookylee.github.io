@@ -1,0 +1,25 @@
+---
+// Tiny trend line. Tone follows first-to-last unless given.
+interface Props { values: (number | null)[]; width?: number; height?: number; tone?: 'up' | 'down' | ''; area?: boolean; label?: string }
+const { values, width = 120, height = 30, tone, area = false, label } = Astro.props;
+const v = values.filter((x): x is number => typeof x === 'number' && Number.isFinite(x));
+let path = '';
+let fill = '';
+let t = tone ?? '';
+if (v.length > 1) {
+  const lo = Math.min(...v);
+  const hi = Math.max(...v);
+  const pad = 2;
+  const x = (i: number) => (i / (v.length - 1)) * width;
+  const y = (n: number) => pad + (1 - (n - lo) / (hi - lo || 1)) * (height - pad * 2);
+  path = v.map((n, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(n).toFixed(1)}`).join('');
+  fill = `${path}L${width} ${height}L0 ${height}Z`;
+  if (tone === undefined) t = v[v.length - 1] > v[0] ? 'up' : v[v.length - 1] < v[0] ? 'down' : '';
+}
+---
+{v.length > 1 ? (
+  <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} preserveAspectRatio="none" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
+    {area && <path class:list={['spark-area', t]} d={fill} opacity="0.9" />}
+    <path class:list={['spark', t]} d={path} vector-effect="non-scaling-stroke" />
+  </svg>
+) : <span class="meta" aria-hidden="true">—</span>}

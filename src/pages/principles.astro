@@ -1,15 +1,14 @@
 ---
-import { getEntry, render } from 'astro:content';
-import Base from '../layouts/Base.astro';
-
-const page = await getEntry('pages', 'principles');
-if (!page) throw new Error('src/content/pages/principles.md가 없습니다');
-const { Content } = await render(page);
+// Old address; the page is now /process/
 ---
-<Base title={page.data.title} section="principles" description={page.data.summary}>
-  <article class="wrap pt-10 md:pt-14">
-    <h1 class="text-[clamp(2.25rem,4.4vw,3.25rem)] font-bold tracking-[-0.04em]">{page.data.title}</h1>
-    {page.data.summary && <p class="mt-4 max-w-[44rem] text-[17px] text-ink-2">{page.data.summary}</p>}
-    <div class="tile mt-8 max-w-[52rem] md:p-10"><div class="prose-note"><Content /></div></div>
-  </article>
-</Base>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content="0; url=/process/" />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="/process/" />
+    <title>Moved to Process</title>
+  </head>
+  <body><p>This page moved to <a href="/process/">Process</a>.</p></body>
+</html>

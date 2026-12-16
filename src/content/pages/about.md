@@ -1,15 +1,17 @@
 ---
-title: "소개"
+title: "About"
 ---
 
-글로벌 테크와 반도체 주식을 보는 바이사이드 투자자입니다. 분기 실적과 경쟁 구도를 숫자로 확인하는 방식으로 종목을 고릅니다.
+I am a buy-side equity investor covering global technology and semiconductors. I pick stocks by checking three things in the numbers: quarterly results, the gap versus competitors, and current market position.
 
-포트폴리오 리스크 도구는 Python으로 직접 만들어 씁니다. 변동성 국면 판단, VaR와 CVaR 같은 리스크 지표를 주로 다룹니다.
+I build my own risk tools in Python, mostly around volatility regimes and tail risk. The volatility regime read on the [Macro](/macro/) page uses the same method as one of them.
 
-## 이 사이트
+## This site
 
-[노트](/notes/)에는 시장과 기업에 대한 판단을, [모델 포트폴리오](/portfolio/)에는 그 판단을 가상 비중으로 옮긴 기록을 남깁니다. 글과 데이터는 구글 드라이브에서 쓰고, 사이트는 자동으로 갱신됩니다.
+[Macro](/macro/) is my read on rates, currencies, volatility and cycles. [Companies](/companies/) is the coverage list, with a page for every company and write-ups where I have them. [Notes](/notes/) holds everything I write, tended over time. The [model portfolio](/portfolio/) turns those views into virtual positions and keeps score against SOXX and QQQ.
 
-## 연락
+Everything is written in Google Drive and the site rebuilds itself from it, with prices refreshed through the day.
+
+## Elsewhere
 
 [GitHub](https://github.com/wookylee)

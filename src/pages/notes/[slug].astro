@@ -2,61 +2,123 @@
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import StageBadge from '../../components/StageBadge.astro';
+import NoteList from '../../components/NoteList.astro';
 import PositionCard from '../../components/PositionCard.astro';
-import { portfolio } from '../../lib/data';
-import { allNotes, findNote, type Note } from '../../lib/notes';
-import { kdate } from '../../lib/format';
+import Spark from '../../components/Spark.astro';
+import LineChart from '../../components/LineChart.astro';
+import { allNotes, backlinks, type Note } from '../../lib/notes';
+import { portfolio, series, findCompany, companyId, weeklyCloses, tickerName, sinceLabel } from '../../lib/data';
+import { KINDS, fmtDate, pct, tone } from '../../lib/format';
 
 export async function getStaticPaths() {
   const notes = await allNotes();
-  return notes.map((note) => ({ params: { slug: note.id }, props: { note, notes } }));
+  return notes.map((note) => ({ params: { slug: note.id }, props: { note } }));
 }
-
-interface Props { note: Note; notes: Note[] }
-const { note, notes } = Astro.props;
+interface Props { note: Note }
+const { note } = Astro.props;
 const { Content } = await render(note);
-const d = note.data;
-const positions = portfolio.positions.filter((p) => findNote(notes, p.note)?.id === note.id);
-// 이 노트를 링크한 다른 노트
-const backlinks = notes.filter((n) => n.id !== note.id && (n.body ?? '').includes(`/notes/${note.id}/`));
----
-<Base title={d.title} section="notes" description={d.summary}>
-  <article class="wrap pt-8 md:pt-12">
-    <a href="/notes/" class="link text-sm text-ink-2">노트 목록</a>
-    <header class="mt-6 max-w-[44rem]">
-      <StageBadge stage={d.stage} hint />
-      <h1 class="mt-4 text-[clamp(2rem,4vw,2.9rem)] font-bold leading-[1.18] tracking-[-0.035em]">{d.title}</h1>
-      {d.summary && <p class="mt-4 text-[18px] leading-relaxed text-ink-2">{d.summary}</p>}
-      <dl class="num mt-6 flex flex-wrap gap-x-7 gap-y-2 text-sm">
-        <div class="flex gap-2"><dt class="text-ink-3">심은 날</dt><dd>{kdate(d.planted)}</dd></div>
-        {d.tended && <div class="flex gap-2"><dt class="text-ink-3">손본 날</dt><dd>{kdate(d.tended)}</dd></div>}
-      </dl>
-      {(d.tickers.length > 0 || d.tags.length > 0) && (
-        <ul class="mt-4 flex flex-wrap gap-1.5" aria-label="티커와 태그">
-          {d.tickers.map((t) => <li class="chip font-semibold text-ink">{t}</li>)}
-          {d.tags.map((t) => <li class="chip">{t}</li>)}
-        </ul>
-      )}
-    </header>
+const notes = await allNotes();
+const links = backlinks(notes, note);
+const sameTickers = notes.filter((n) => n.id !== note.id && n.data.tickers.some((t) => note.data.tickers.includes(t)));
+const sameTags = notes.filter((n) => n.id !== note.id && !sameTickers.includes(n) && n.data.tags.some((t) => note.data.tags.includes(t)));
+const related = [...sameTickers, ...sameTags].slice(0, 5);
+const positions = portfolio.positions.filter((p) => p.note === note.id);
+const k = KINDS[note.data.kind];
+const tickers = note.data.tickers.map((t) => ({ t, s: series(t), c: findCompany(t) }));
 
-    <div class="mt-10 grid gap-10 border-t border-line pt-10 lg:grid-cols-[minmax(0,44rem)_minmax(0,1fr)] lg:gap-14">
-      <div class="prose-note"><Content /></div>
-      <aside class="space-y-8">
+// Notes about two to four tickers get a YTD comparison chart
+const priced = tickers.filter((x) => x.s && x.s.d.length > 5);
+let chart = null;
+let chartStart = '';
+if (priced.length >= 2 && priced.length <= 4) {
+  const base = priced[0].s!;
+  // start everyone on the same day: the year's base, or the latest first trade (an IPO this year)
+  chartStart = priced.reduce((acc, x) => (x.s!.base > acc ? x.s!.base : acc), base.base);
+  const dates = base.d.filter((d) => d >= chartStart);
+  const classes = ['k-model', 'k-b1', 'k-b2', 'k-b2'];
+  chart = {
+    kind: 'prices', dates,
+    series: priced.map((x, i) => {
+      const map = new Map(x.s!.d.map((d, j) => [d, x.s!.c[j]]));
+      let last: number | null = null;
+      return { key: x.t, label: tickerName(x.t) || x.t, short: x.t, cls: classes[i], values: dates.map((d) => { const v = map.get(d); if (v != null) last = v; return v ?? last; }) };
+    }),
+  };
+}
+---
+<Base title={note.data.title} section={note.data.kind === 'macro' ? 'macro' : note.data.kind === 'company' ? 'companies' : 'notes'} description={note.data.summary}>
+  <article class="wrap pb-6 pt-10 md:pt-14">
+    <div class="grid gap-14 lg:grid-cols-[minmax(0,720px)_1fr] lg:gap-20">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <a href={k.href} class="kind link">{k.label}</a>
+          <StageBadge stage={note.data.stage} hint />
+        </div>
+        <h1 class="h-page mt-4">{note.data.title}</h1>
+        {note.data.summary && <p class="lede mt-5 text-[19px]">{note.data.summary}</p>}
+        <p class="meta mt-5 num">
+          Planted {fmtDate(note.data.planted)}{note.data.tended && note.data.tended.getTime() !== note.data.planted.getTime() && <>, tended {fmtDate(note.data.tended)}</>}
+        </p>
+
+        {tickers.length > 0 && (
+          <ul class="mt-8 grid gap-2 sm:grid-cols-2">
+            {tickers.map(({ t, s, c }) => {
+              const inner = (
+                <>
+                  <span class="min-w-0">
+                    <span class="ticker text-[14px]">{t}</span>
+                    <span class="block truncate text-[12.5px] text-ink-3">{tickerName(t) || (s ? '' : 'No price data')}</span>
+                  </span>
+                  <span class="w-[70px]"><Spark values={weeklyCloses(s, 200)} width={70} height={22} /></span>
+                  <span class="flex w-[70px] flex-col items-end"><span class:list={['num text-[13.5px] font-[560]', tone(s?.ytd)]}>{pct(s?.ytd, 1, true)}</span><span class="meta text-[11.5px]">{sinceLabel(s)}</span></span>
+                </>
+              );
+              return (
+                <li>
+                  {c ? <a href={`/companies/${companyId(t)}/`} class="ind !min-h-0 !grid-cols-[1fr_auto_auto] !grid-rows-1 items-center !gap-3 !py-2.5">{inner}</a>
+                     : <div class="ind !min-h-0 !grid-cols-[1fr_auto_auto] !grid-rows-1 items-center !gap-3 !py-2.5">{inner}</div>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {chart && (
+          <figure class="panel panel-pad mt-4">
+            <LineChart id="note-chart" data={chart} height={220} legend={chart.series.map((x) => ({ label: x.label, cls: x.cls }))}
+              label={`Price change since ${fmtDate(chartStart)}: ${chart.series.map((x) => x.label).join(', ')}`} />
+            <figcaption class="meta mt-3 num">Rebased to {fmtDate(chartStart)}. Local currency, dividend-adjusted.</figcaption>
+          </figure>
+        )}
+
+        <div class="prose-note mt-10"><Content /></div>
+
         {positions.length > 0 && (
-          <section>
-            <h2 class="tile-label">이 노트에서 나온 포지션</h2>
-            <div class="space-y-3">{positions.map((p) => <PositionCard p={p} compact />)}</div>
+          <section class="mt-14">
+            <h2 class="h-sec mb-5">Positions based on this note</h2>
+            <div class="flex flex-col gap-4">{positions.map((p) => <PositionCard p={p} />)}</div>
           </section>
         )}
-        {backlinks.length > 0 && (
-          <section>
-            <h2 class="tile-label">이 노트를 언급한 노트</h2>
-            <ul class="space-y-2">
-              {backlinks.map((b) => (
-                <li><a class="link text-[15px]" href={`/notes/${b.id}/`}>{b.data.title}</a></li>
-              ))}
-            </ul>
-          </section>
+      </div>
+
+      <aside class="flex flex-col gap-10 lg:pt-24">
+        {note.data.tags.length > 0 && (
+          <div>
+            <h2 class="meta mb-3">Tags</h2>
+            <ul class="flex flex-wrap gap-1.5">{note.data.tags.map((t) => <li class="tag">{t}</li>)}</ul>
+          </div>
+        )}
+        {links.length > 0 && (
+          <div>
+            <h2 class="meta mb-1">Linked from</h2>
+            <NoteList notes={links} stacked showKind={false} />
+          </div>
+        )}
+        {related.length > 0 && (
+          <div>
+            <h2 class="meta mb-1">Related</h2>
+            <NoteList notes={related} stacked />
+          </div>
         )}
       </aside>
     </div>

@@ -1,129 +1,123 @@
 ---
 import Base from '../layouts/Base.astro';
+import LineChart from '../components/LineChart.astro';
 import Wafer from '../components/Wafer.astro';
 import WaferLegend from '../components/WaferLegend.astro';
-import YtdChart from '../components/YtdChart.astro';
 import PositionCard from '../components/PositionCard.astro';
 import { portfolio } from '../lib/data';
 import { allNotes, findNote } from '../lib/notes';
-import { pct, pctp, tone, kdate, kdateDow } from '../lib/format';
+import { pct, pts, tone, fmtDate, fmtDateDow, monthName } from '../lib/format';
 
 const notes = await allNotes();
 const model = portfolio.series.find((s) => s.role === 'model');
 const benches = portfolio.series.filter((s) => s.role === 'bench');
 const open = portfolio.positions.filter((p) => p.status === 'open');
-const closed = portfolio.positions
-  .filter((p) => p.status === 'closed')
-  .sort((a, b) => (b.exit ?? '').localeCompare(a.exit ?? ''));
+const closed = portfolio.positions.filter((p) => p.status === 'closed');
 const stats = portfolio.closed_stats;
+const chart = {
+  kind: 'returns', domain: portfolio.domain, dates: portfolio.dates,
+  series: portfolio.series.map((s, i) => ({ key: s.key, label: s.label, short: s.short, role: s.role,
+    cls: s.role === 'model' ? 'k-model' : `k-b${Math.min(model ? i : i + 1, 2)}`, values: s.values })),
+};
 const hero = portfolio.wafer.hero;
-const noteOf = (ref: string) => findNote(notes, ref);
+const daily = [...portfolio.daily].reverse();
 ---
-<Base title="모델 포트폴리오" section="portfolio" description={`노트의 판단을 가상 비중으로 옮긴 모델 포트폴리오와 ${portfolio.year}년 누적 수익률.`}>
-  <div class="wrap pt-10 md:pt-14">
-    <header class="max-w-[46rem]">
-      <h1 class="text-[clamp(2.25rem,4.4vw,3.25rem)] font-bold tracking-[-0.04em]">모델 포트폴리오</h1>
-      <p class="mt-4 text-[17px] leading-[1.75] text-ink-2">
-        실제 운용 계좌가 아니라, 노트에 적은 판단을 가상 비중으로 옮긴 기록입니다. 배당을 반영한 공개 시세로 다시 계산하며, 수익률은 각 시장의 현지 통화 기준입니다.
-      </p>
-    </header>
+<Base title="Model portfolio" section="portfolio" description="The views from the notes, turned into virtual positions and recomputed from public prices every day.">
+  <header class="wrap pb-10 pt-12 md:pt-16">
+    <h1 class="h-page">Model portfolio</h1>
+    <p class="lede mt-5">Not a real account. The views from the notes, turned into virtual weights: bought at the entry-day close, sold at the exit-day close, and recomputed from dividend-adjusted public prices in each market's own currency.</p>
+  </header>
 
-    <div class="mt-8 grid grid-cols-12 gap-3">
-      <section class="tile col-span-12 sm:col-span-6 lg:col-span-4">
-        <h2 class="tile-label">모델 포트폴리오 연초 대비</h2>
-        {model
-          ? <p class:list={['big-num num text-[48px]', tone(model.ytd)]}>{pct(model.ytd)}</p>
-          : <p class="text-[20px] font-semibold text-ink-2">올해 공개한 포지션 없음</p>}
-      </section>
-      {benches.map((b) => (
-        <section class="tile col-span-6 sm:col-span-3 lg:col-span-2">
-          <h2 class="tile-label">{b.label} 연초 대비</h2>
-          <p class:list={['big-num num text-[30px]', tone(b.ytd)]}>{pct(b.ytd)}</p>
-        </section>
+  <section class="wrap" aria-label="Summary">
+    <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-[14px] border border-line bg-line md:grid-cols-4">
+      <div class="bg-surface px-5 py-4">
+        <dt class="meta">Model, year to date</dt>
+        <dd class:list={['num mt-1 text-[26px] font-[560]', tone(model?.ytd)]}>{model ? pct(model.ytd, 1, true) : 'No positions'}</dd>
+      </div>
+      {benches.slice(0, 2).map((b) => (
+        <div class="bg-surface px-5 py-4"><dt class="meta">{b.label}, year to date</dt><dd class:list={['num mt-1 text-[26px] font-[560]', tone(b.ytd)]}>{pct(b.ytd, 1, true)}</dd></div>
       ))}
-      <section class="tile col-span-6 sm:col-span-3 lg:col-span-2">
-        <h2 class="tile-label">진행 중 포지션</h2>
-        <p class="big-num num text-[30px]">{open.length}</p>
-      </section>
-      <section class="tile col-span-6 sm:col-span-3 lg:col-span-2">
-        <h2 class="tile-label">시세 기준일</h2>
-        <p class="num text-[19px] font-semibold tracking-[-0.01em]">{kdate(portfolio.asof)}</p>
-      </section>
+      <div class="bg-surface px-5 py-4"><dt class="meta">Open positions</dt><dd class="num mt-1 text-[26px] font-[560]">{open.length}<span class="text-[15px] text-ink-3"> of 3</span></dd></div>
+    </dl>
+    <p class="meta mt-3 num">Closing prices through {fmtDate(portfolio.asof)}.</p>
+  </section>
 
-      <section class="tile col-span-12 flex flex-col">
-        <h2 class="tile-label">{portfolio.year}년 누적 수익률</h2>
-        <p class="-mt-2 mb-4 text-[13px] text-ink-3">연초 대비. 모델은 가상 비중, 비교 지수는 ETF 수정주가 기준입니다.</p>
-        <YtdChart id="pf-ytd" minHeight={360} />
-      </section>
-    </div>
-
-    <section class="mt-12">
-      <h2 class="text-[22px] font-bold tracking-[-0.02em]">진행 중</h2>
-      {open.length ? (
-        <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {open.map((p) => { const n = noteOf(p.note); return <PositionCard p={p} noteHref={n && `/notes/${n.id}/`} noteTitle={n?.data.title} />; })}
-        </div>
-      ) : (
-        <p class="empty mt-3">진행 중인 포지션이 없습니다.</p>
-      )}
-    </section>
-
-    <section class="mt-12">
-      <h2 class="text-[22px] font-bold tracking-[-0.02em]">종료</h2>
-      {stats && (
-        <p class="num mt-2 text-[15px] text-ink-2">
-          종료 {stats.n}건 중 수익 {stats.wins}건{stats.n_ex > 0 && <>, 비교 지수를 이긴 포지션 {stats.beat}건, 평균 초과수익 <span class:list={['font-semibold', tone(stats.avg_excess)]}>{pctp(stats.avg_excess)}</span></>}. 평균 보유 {stats.avg_days}일.
-        </p>
-      )}
-      {closed.length ? (
-        <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {closed.map((p) => { const n = noteOf(p.note); return <PositionCard p={p} noteHref={n && `/notes/${n.id}/`} noteTitle={n?.data.title} />; })}
-        </div>
-      ) : (
-        <p class="empty mt-3">아직 종료된 포지션이 없습니다.</p>
-      )}
-    </section>
-
-    {hero && (
-      <section class="mt-12">
-        <h2 class="text-[22px] font-bold tracking-[-0.02em]">일별 기록</h2>
-        <div class="mt-4 grid grid-cols-12 gap-3">
-          <div class="tile col-span-12 md:col-span-5 lg:col-span-4">
-            <div class="mx-auto max-w-[360px]"><Wafer id="pf-wafer" /></div>
-            <WaferLegend />
+  <section class="wrap mt-8" aria-label="Year-to-date chart">
+    <div class="panel panel-pad">
+      {chart.series.length ? (
+        <LineChart id="pf-ytd" data={chart} height={360} legend={chart.series.map((s) => ({ label: s.label, cls: s.cls }))}
+          label={`Year-to-date returns through ${fmtDate(portfolio.asof)}: ${chart.series.map((s) => `${s.label} ${pct(s.ytd ?? null)}`).join(', ')}`} />
+      ) : <p class="empty">The chart appears after the first data run.</p>}
+      {portfolio.month_rows.length > 0 && (
+        <details class="mt-5 text-[14px]">
+          <summary class="cursor-pointer text-ink-2 hover:text-ink">Month-end values as a table</summary>
+          <div class="mt-3 overflow-x-auto">
+            <table class="table">
+              <thead><tr><th scope="col">Month end</th>{portfolio.series.map((s) => <th scope="col" class="r">{s.label}</th>)}</tr></thead>
+              <tbody>{portfolio.month_rows.map((r) => <tr><td class="num">{fmtDate(r.date)}</td>{r.values.map((v) => <td class:list={['r num', tone(v)]}>{pct(v)}</td>)}</tr>)}</tbody>
+            </table>
           </div>
-          <div class="tile col-span-12 md:col-span-7 lg:col-span-8">
-            <h3 class="tile-label">월별 요약, {hero.label} 기준</h3>
-            <div class="overflow-x-auto">
-              <table class="data-table">
-                <thead><tr><th scope="col">월</th><th scope="col">거래일</th><th scope="col">상승</th><th scope="col">하락</th><th scope="col">보합</th><th scope="col">월 수익률</th></tr></thead>
-                <tbody>
-                  {portfolio.month_summary.map((m) => (
-                    <tr><th scope="row">{m.month}월</th><td>{m.days}</td><td>{m.up}</td><td>{m.down}</td><td>{m.flat}</td><td class={tone(m.ret)}>{pct(m.ret)}</td></tr>
-                  ))}
-                </tbody>
+        </details>
+      )}
+    </div>
+  </section>
+
+  <section class="section mt-6" aria-labelledby="open-h">
+    <div class="wrap">
+      <div class="sec-head"><h2 id="open-h" class="h-sec">Open</h2><span class="meta">{open.length} of 3 slots</span></div>
+      {open.length ? (
+        <div class="grid gap-4 lg:grid-cols-2">{open.map((p) => <PositionCard p={p} noteTitle={findNote(notes, p.note)?.data.title} />)}</div>
+      ) : <p class="empty">No open positions. Every entry here starts with a note and three numbers.</p>}
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="closed-h">
+    <div class="wrap">
+      <div class="sec-head"><h2 id="closed-h" class="h-sec">Closed</h2>
+        {stats && <span class="meta num">{stats.wins} of {stats.n} made money, {stats.beat} of {stats.n_ex} beat the benchmark, average excess {pts(stats.avg_excess)}, held {stats.avg_days} days on average</span>}
+      </div>
+      {closed.length ? (
+        <div class="grid gap-4 lg:grid-cols-2">{closed.map((p) => <PositionCard p={p} noteTitle={findNote(notes, p.note)?.data.title} />)}</div>
+      ) : <p class="empty">Nothing closed yet this year.</p>}
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="days-h">
+    <div class="wrap grid items-start gap-12 lg:grid-cols-[minmax(0,440px)_1fr]">
+      <figure class="reticle">
+        <span class="reg tl" aria-hidden="true" /><span class="reg tr" aria-hidden="true" /><span class="reg bl" aria-hidden="true" /><span class="reg br" aria-hidden="true" />
+        <div class="p-5"><Wafer id="pf-wafer" /></div>
+        <figcaption class="border-t border-line px-5 py-4"><WaferLegend /></figcaption>
+      </figure>
+      <div>
+        <h2 id="days-h" class="h-sec">Every trading day</h2>
+        <p class="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-ink-2">
+          One die per weekday of {portfolio.year}, colored by {model ? 'the model portfolio' : hero?.label ?? 'the benchmark'}'s daily return{model ? '' : ', since no positions are open yet'}.
+        </p>
+        {portfolio.month_summary.length > 0 && (
+          <div class="mt-6 overflow-x-auto">
+            <table class="table">
+              <thead><tr><th scope="col">Month</th><th scope="col" class="r">Days</th><th scope="col" class="r">Up</th><th scope="col" class="r">Down</th><th scope="col" class="r">Flat</th><th scope="col" class="r">Return</th></tr></thead>
+              <tbody>
+                {portfolio.month_summary.map((m) => (
+                  <tr><td>{monthName(m.month, true)}</td><td class="r num">{m.days}</td><td class="r num">{m.up}</td><td class="r num">{m.down}</td><td class="r num">{m.flat}</td><td class:list={['r num font-[560]', tone(m.ret)]}>{pct(m.ret, 1, true)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {daily.length > 0 && (
+          <details class="mt-5 text-[14px]">
+            <summary class="cursor-pointer text-ink-2 hover:text-ink">All {daily.length} daily returns</summary>
+            <div class="mt-3 max-h-[420px] overflow-y-auto">
+              <table class="table">
+                <thead><tr><th scope="col">Date</th>{portfolio.series.map((s) => <th scope="col" class="r">{s.short}</th>)}</tr></thead>
+                <tbody>{daily.map((d) => <tr><td class="num">{fmtDateDow(d.date)}</td>{portfolio.series.map((s) => <td class:list={['r num', tone(d.values[s.key])]}>{pct(d.values[s.key], 2, true)}</td>)}</tr>)}</tbody>
               </table>
             </div>
-            <details class="table-view mt-4">
-              <summary>일별 수익률 전체 보기</summary>
-              <div class="table-tall mt-2 overflow-x-auto">
-                <table class="data-table">
-                  <caption class="sr-only">일별 수익률</caption>
-                  <thead><tr><th scope="col">날짜</th>{portfolio.series.map((s) => <th scope="col">{s.short}</th>)}</tr></thead>
-                  <tbody>
-                    {[...portfolio.daily].reverse().map((row) => (
-                      <tr>
-                        <th scope="row">{kdateDow(row.date)}</th>
-                        {portfolio.series.map((s) => { const v = row.values[s.key]; return <td class={tone(v)}>{pct(v, 2)}</td>; })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          </div>
-        </div>
-      </section>
-    )}
-  </div>
+          </details>
+        )}
+      </div>
+    </div>
+  </section>
 </Base>

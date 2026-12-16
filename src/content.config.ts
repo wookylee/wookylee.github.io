@@ -2,11 +2,12 @@ import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
-// 노트: 구글 드라이브 notes 폴더의 문서가 동기화되어 들어온다 (scripts/sync_drive.py)
+// Writing: Google Docs from the Drive folders Macro, Companies and Notes (scripts/sync_drive.py)
 const notes = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/notes' }),
   schema: z.object({
     title: z.string(),
+    kind: z.enum(['macro', 'company', 'note']).default('note'),
     stage: z.enum(['seed', 'sprout', 'evergreen']).default('sprout'),
     summary: z.string().optional(),
     tags: z.array(z.string()).default([]),
@@ -16,7 +17,7 @@ const notes = defineCollection({
   }),
 });
 
-// 고정 페이지: 드라이브 pages 폴더의 '운용 원칙', '소개' 문서
+// Fixed pages: the Drive documents "Process" and "About"
 const pages = defineCollection({
   loader: glob({ pattern: '*.md', base: './src/content/pages' }),
   schema: z.object({

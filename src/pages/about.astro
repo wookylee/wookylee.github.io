@@ -1,14 +1,23 @@
 ---
 import { getEntry, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import { settings } from '../lib/data';
 
 const page = await getEntry('pages', 'about');
-if (!page) throw new Error('src/content/pages/about.md가 없습니다');
-const { Content } = await render(page);
+const { Content } = page ? await render(page) : { Content: null };
 ---
-<Base title={page.data.title} section="about">
-  <article class="wrap pt-10 md:pt-14">
-    <h1 class="text-[clamp(2.25rem,4.4vw,3.25rem)] font-bold tracking-[-0.04em]">{page.data.title}</h1>
-    <div class="tile mt-8 max-w-[52rem] md:p-10"><div class="prose-note"><Content /></div></div>
-  </article>
+<Base title="About" section="about">
+  <div class="wrap grid gap-14 pb-6 pt-12 md:pt-16 lg:grid-cols-[minmax(0,720px)_1fr] lg:gap-20">
+    <article>
+      <h1 class="h-page">{page?.data.title ?? 'About'}</h1>
+      <div class="prose-note mt-10">{Content && <Content />}</div>
+    </article>
+    <aside class="lg:pt-24">
+      <dl class="flex flex-col">
+        {settings.facts.map((f) => (
+          <div class="border-t border-line py-4"><dt class="meta">{f.label}</dt><dd class="mt-1 text-[15px] font-[560]">{f.value}</dd></div>
+        ))}
+      </dl>
+    </aside>
+  </div>
 </Base>

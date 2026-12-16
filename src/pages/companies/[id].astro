@@ -1,0 +1,142 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import LineChart from '../../components/LineChart.astro';
+import NoteList from '../../components/NoteList.astro';
+import StageBadge from '../../components/StageBadge.astro';
+import PositionCard from '../../components/PositionCard.astro';
+import { coverage, companyId, series, benchLabel, portfolio, STATUS_HINT, type Company } from '../../lib/data';
+import { allNotes, forTicker, findNote, lastTended } from '../../lib/notes';
+import { pct, pts, price, tone, fmtDate } from '../../lib/format';
+
+export async function getStaticPaths() {
+  return coverage.map((c) => ({ params: { id: companyId(c.ticker) }, props: { company: c } }));
+}
+interface Props { company: Company }
+const { company: c } = Astro.props;
+const notes = await allNotes();
+const related = forTicker(notes, c.ticker);
+const main = related.find((n) => n.data.kind === 'company');
+const others = related.filter((n) => n !== main);
+const { Content } = main ? await render(main) : { Content: null };
+const s = series(c.ticker);
+const b = series(c.bench);
+const excess = s?.ytd != null && b?.ytd != null ? s.ytd - b.ytd : null;
+const positions = portfolio.positions.filter((p) => p.ticker.toUpperCase() === c.ticker.toUpperCase());
+
+// one date axis for both lines
+let chart = null;
+if (s && s.d.length > 5) {
+  const dates = s.d;
+  const bmap = new Map(b ? b.d.map((d, i) => [d, b.c[i]]) : []);
+  let lastB: number | null = null;
+  const bvals = dates.map((d) => { const v = bmap.get(d); if (v != null) lastB = v; return b ? (v ?? lastB) : null; });
+  chart = {
+    kind: 'prices', dates, range: 'YTD',
+    ranges: { YTD: s.base, '6M': dates[Math.max(0, dates.length - 127)], '1Y': dates[Math.max(0, dates.length - 253)] },
+    series: [
+      { key: c.ticker, label: c.name, short: c.ticker, cls: 'k-model', values: s.c },
+      ...(b ? [{ key: c.bench, label: benchLabel(c.bench), short: benchLabel(c.bench), cls: 'k-b2', values: bvals }] : []),
+    ],
+  };
+}
+const range52 = s && s.hi52 != null && s.lo52 != null && s.last != null && s.hi52 > s.lo52 ? (s.last - s.lo52) / (s.hi52 - s.lo52) : null;
+const others2 = coverage.filter((x) => x.theme === c.theme && x.ticker !== c.ticker);
+---
+<Base title={`${c.name} (${c.ticker})`} section="companies" description={`${c.name}: ${c.why}`}>
+  <header class="wrap pb-8 pt-10 md:pt-14">
+    <nav class="meta flex gap-2" aria-label="Breadcrumb"><a class="link" href="/companies/">Companies</a><span aria-hidden="true">/</span><span>{c.theme}</span></nav>
+    <div class="mt-5 flex flex-wrap items-end justify-between gap-6">
+      <div>
+        <p class="ticker text-[15px] text-accent-ink">{c.ticker}</p>
+        <h1 class="h-page mt-1">{c.name}</h1>
+        <p class="lede mt-4">{c.why}</p>
+      </div>
+      <div class="flex flex-col items-start gap-1 md:items-end">
+        <span class="status text-[14px]" data-s={c.status}>{c.status}</span>
+        <span class="meta">{STATUS_HINT[c.status]}</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="wrap" aria-label="Price">
+    <div class="panel overflow-hidden">
+      <dl class="grid grid-cols-2 divide-line border-b border-line sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
+        <div class="px-5 py-4"><dt class="meta">Last</dt><dd class="num mt-1 text-[22px] font-[560]">{price(s?.last)}</dd></div>
+        <div class="px-5 py-4"><dt class="meta">1 day</dt><dd class:list={['num mt-1 text-[22px] font-[560]', tone(s?.chg1d)]}>{pct(s?.chg1d, 1, true)}</dd></div>
+        <div class="px-5 py-4"><dt class="meta">Year to date</dt><dd class:list={['num mt-1 text-[22px] font-[560]', tone(s?.ytd)]}>{pct(s?.ytd, 1, true)}</dd></div>
+        <div class="px-5 py-4"><dt class="meta">vs {benchLabel(c.bench) || 'benchmark'}</dt><dd class:list={['num mt-1 text-[22px] font-[560]', tone(excess)]}>{pts(excess)}</dd></div>
+        <div class="px-5 py-4"><dt class="meta">From 52-week high</dt><dd class:list={['num mt-1 text-[22px] font-[560]', tone(s?.dd52)]}>{pct(s?.dd52, 1)}</dd></div>
+        <div class="px-5 py-4"><dt class="meta">60-day vol</dt><dd class="num mt-1 text-[22px] font-[560]">{pct(s?.vol60, 0)}</dd></div>
+      </dl>
+      <div class="p-5 md:p-6">
+        {chart ? (
+          <LineChart id="co-chart" data={chart} height={320} ranges={['YTD', '6M', '1Y']}
+            legend={chart.series.map((x) => ({ label: x.label, cls: x.cls }))}
+            label={`${c.name} share price against ${benchLabel(c.bench)}, rebased to the start of the selected range`} />
+        ) : <p class="empty">Price history appears after the next data run.</p>}
+        {range52 !== null && s && (
+          <div class="mt-6 flex items-center gap-4 text-[13px]">
+            <span class="meta num whitespace-nowrap">52w low {price(s.lo52)}</span>
+            <span class="relative h-[6px] flex-1 rounded-full bg-sunken" aria-label={`Trading at ${Math.round(range52 * 100)}% of its 52-week range`} role="img">
+              <span class="absolute top-1/2 size-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-ink" style={`left:${range52 * 100}%`} />
+            </span>
+            <span class="meta num whitespace-nowrap">high {price(s.hi52)}</span>
+          </div>
+        )}
+        <p class="meta mt-4 num">Local currency, dividend-adjusted. Data through {fmtDate(s?.asof)}.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap mt-14 grid gap-14 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <article>
+      {main && Content ? (
+        <>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <StageBadge stage={main.data.stage} hint />
+            <span class="meta num">Tended {fmtDate(lastTended(main))}</span>
+          </div>
+          <h2 class="h-sec mt-3 text-[28px]"><a href={`/notes/${main.id}/`} class="hover:text-accent-ink">{main.data.title}</a></h2>
+          <div class="prose-note mt-6"><Content /></div>
+        </>
+      ) : (
+        <div class="empty">
+          No write-up yet. Until there is one, this page tracks the price against {benchLabel(c.bench) || 'its benchmark'}.
+        </div>
+      )}
+      {positions.length > 0 && (
+        <section class="mt-14">
+          <h2 class="h-sec mb-5">In the model portfolio</h2>
+          <div class="flex flex-col gap-4">{positions.map((p) => <PositionCard p={p} noteTitle={findNote(notes, p.note)?.data.title} />)}</div>
+        </section>
+      )}
+    </article>
+    <aside class="flex flex-col gap-10">
+      {others.length > 0 && (
+        <div>
+          <h2 class="meta mb-1">Also mentioned in</h2>
+          <NoteList notes={others} stacked />
+        </div>
+      )}
+      {others2.length > 0 && (
+        <div>
+          <h2 class="meta mb-3">Same theme</h2>
+          <ul class="flex flex-col">
+            {others2.map((o) => {
+              const os = series(o.ticker);
+              return (
+                <li class="border-t border-line">
+                  <a href={`/companies/${companyId(o.ticker)}/`} class="group flex items-baseline justify-between gap-3 py-2.5">
+                    <span class="min-w-0 truncate"><span class="ticker text-[13.5px]">{o.ticker}</span> <span class="text-[13.5px] text-ink-2 group-hover:text-ink">{o.name}</span></span>
+                    <span class:list={['num text-[13px]', tone(os?.ytd)]}>{pct(os?.ytd, 1, true)}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </aside>
+  </div>
+</Base>

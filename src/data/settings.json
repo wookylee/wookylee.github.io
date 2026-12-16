@@ -1,24 +1,58 @@
 {
   "name": "Wooky Lee",
-  "description": "글로벌 테크와 반도체를 보는 바이사이드 투자자의 리서치 노트와 모델 포트폴리오.",
-  "headline": ["숫자로 증명된", "기업만 산다."],
-  "lead": "글로벌 테크와 반도체를 보는 바이사이드 주식 투자자 Wooky의 기록입니다. 시장과 기업에 대한 판단, 그 판단으로 한 매매, 그리고 결과를 날짜와 함께 남깁니다.",
+  "description": "Research notes, macro reads, company coverage and a model portfolio from a buy-side investor in global tech and semiconductors.",
+  "headline": [
+    "Buy the proof,",
+    "not the story."
+  ],
+  "lead": "I'm a buy-side equity investor covering global technology and semiconductors. I write down what I think about markets and companies before the outcome is known, then keep score.",
   "facts": [
-    {"label": "관심 분야", "value": "글로벌 테크·반도체"},
-    {"label": "포트폴리오", "value": "최대 3종목"},
-    {"label": "보유 기간", "value": "1~3개월"}
+    {
+      "label": "Coverage",
+      "value": "Global tech and semiconductors"
+    },
+    {
+      "label": "Portfolio",
+      "value": "Three names at most"
+    },
+    {
+      "label": "Holding period",
+      "value": "One to three months"
+    }
   ],
   "principles": [
-    {"title": "증명된 숫자만 산다", "body": "분기 실적, 경쟁사 대비 숫자 우위, 현재 시장 포지션. 세 가지가 모두 확인된 기업만 산다. TAM 이야기나 미래 점유율 가정은 사지 않는다."},
-    {"title": "세 종목까지", "body": "포트폴리오는 최대 세 종목으로 압축한다."},
-    {"title": "1~3개월 보유", "body": "분기 숫자로 들어가고, 다음 분기 숫자로 다시 확인한다."},
-    {"title": "숫자가 꺾이면 판다", "body": "숫자가 꺾이는 분기에 청산한다. 청산 조건은 살 때 먼저 적어 둔다."}
+    {
+      "title": "Only proven numbers",
+      "body": "Quarterly results, a lead over competitors and a strong market position, all three in the numbers. No TAM stories, no assumed future share."
+    },
+    {
+      "title": "Three names at most",
+      "body": "Concentrated on purpose. Each entry is logged with its weight and the numbers behind it."
+    },
+    {
+      "title": "One to three months",
+      "body": "In on one quarter's numbers, tested again on the next."
+    },
+    {
+      "title": "Sell when the numbers turn",
+      "body": "The exit rule is written on the day of entry, and it is a number, not a feeling."
+    }
   ],
   "benchmarks": [
-    {"ticker": "SOXX", "label": "SOXX"},
-    {"ticker": "QQQ", "label": "QQQ"}
+    {
+      "ticker": "SOXX",
+      "label": "SOXX"
+    },
+    {
+      "ticker": "QQQ",
+      "label": "QQQ"
+    }
   ],
-  "wafer_bins": [0.002, 0.012, 0.025],
+  "wafer_bins": [
+    0.0025,
+    0.015,
+    0.03
+  ],
   "github": "https://github.com/wookylee",
   "noindex": true
 }

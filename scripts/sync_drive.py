@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
-"""구글 드라이브 폴더 → 사이트 콘텐츠 동기화.
+"""Google Drive folder -> site content.
 
-필요한 값 (GitHub Actions에서 넣어 줌)
-  GOOGLE_CREDENTIALS  서비스 계정 키 JSON 전체 (GitHub Secret)
-  DRIVE_FOLDER_ID     wookylee-site 폴더 ID
-둘 중 하나라도 없으면 아무것도 바꾸지 않는다 → 레포에 있는 기본 콘텐츠로 빌드된다.
+Needs two values (GitHub Actions provides them):
+  GOOGLE_CREDENTIALS  the service account key JSON (GitHub secret)
+  DRIVE_FOLDER_ID     the wookylee-site folder ID
+If either is missing nothing changes, and the site builds from the repo's default content.
 
-드라이브 폴더 구조 (한글·영문 이름 모두 인식)
-  노트/ (notes)      Google Docs 한 개 = 노트 한 편 (사이트에 공개)
-  초안/ (drafts)     초안 (읽지 않음)
-  페이지/ (pages)    '운용 원칙', '소개' 문서
-  포지션 (positions) Google Sheets: 포지션 기록 ('공개'에 체크한 행만)
-  설정 (settings)    Google Sheets: 사이트 문구와 설정
+Drive layout (Korean names from the first version are still recognised):
+  Macro/       Google Docs, one per macro view
+  Companies/   Google Docs, one per company write-up (link it with "Tickers:")
+  Notes/       Google Docs, everything else
+  Drafts/      never read
+  Pages/       the documents "Process" and "About"
+  Coverage     Google Sheet: the coverage list
+  Positions    Google Sheet: the model portfolio log (only rows ticked Public)
+  Settings     Google Sheet: site wording and settings
 
-노트 문서 맨 위에 아래처럼 적으면 메타데이터로 읽는다 (모두 선택).
-  단계: 씨앗 | 새싹 | 상록
-  요약: 목록에 보일 한 줄
-  태그: 반도체, AI 인프라
-  티커: NVDA, AVGO
-  날짜: 2026-12-10        (없으면 문서를 만든 날)
-  주소: nvda-q3           (영문 주소. 없으면 문서 ID로 자동 생성)
+Lines at the top of a document become its details (all optional):
+  Stage: Seed | Sprout | Evergreen
+  Summary: one line for lists
+  Tags: Semiconductors, AI infrastructure
+  Tickers: NVDA, AVGO
+  Date: 2026-12-16        (defaults to the day the document was created)
+  Slug: nvda-q3           (the address; defaults to one made from the document ID)
+  Kind: Macro | Company | Note   (defaults to the folder it sits in)
 """
 from __future__ import annotations
 
@@ -46,16 +50,30 @@ DOC = "application/vnd.google-apps.document"
 SHEET = "application/vnd.google-apps.spreadsheet"
 FOLDER = "application/vnd.google-apps.folder"
 
-STAGES = {"씨앗": "seed", "아이디어": "seed", "seed": "seed",
-          "새싹": "sprout", "검증": "sprout", "검증 중": "sprout", "sprout": "sprout",
-          "상록": "evergreen", "확정": "evergreen", "evergreen": "evergreen"}
-META_KEYS = {"단계": "stage", "요약": "summary", "태그": "tags", "티커": "tickers", "날짜": "planted", "주소": "slug"}
-PAGE_FILES = {"운용 원칙": "principles", "원칙": "principles", "소개": "about"}
-ITEM_NAMES = {"notes": ("노트", "notes"), "pages": ("페이지", "pages"),
-              "positions": ("포지션", "positions"), "settings": ("설정", "settings")}
-POSITION_COLS = {"공개": "public", "티커": "ticker", "종목명": "name", "진입일": "entry", "비중": "weight",
-                 "청산 조건": "exit_rule", "청산일": "exit", "회고": "review", "관련 노트": "note", "비교 지수": "benchmark"}
-EVIDENCE_COLS = ["분기 실적", "경쟁사 대비", "시장 포지션"]
+FOLDER_KINDS = {"macro": ("Macro", "매크로"), "company": ("Companies", "기업"), "note": ("Notes", "노트", "notes")}
+PAGES_FOLDER = ("Pages", "페이지", "pages")
+SHEETS = {"coverage": ("Coverage", "커버리지"), "positions": ("Positions", "포지션", "positions"),
+          "settings": ("Settings", "설정", "settings")}
+
+STAGES = {"seed": "seed", "씨앗": "seed", "sprout": "sprout", "새싹": "sprout", "evergreen": "evergreen", "상록": "evergreen"}
+KINDS = {"macro": "macro", "company": "company", "companies": "company", "note": "note", "notes": "note",
+         "매크로": "macro", "기업": "company", "노트": "note"}
+META_KEYS = {"kind": "kind", "type": "kind", "stage": "stage", "summary": "summary", "tags": "tags",
+             "tickers": "tickers", "ticker": "tickers", "date": "planted", "planted": "planted", "slug": "slug",
+             "종류": "kind", "단계": "stage", "요약": "summary", "태그": "tags", "티커": "tickers", "날짜": "planted", "주소": "slug"}
+PAGE_FILES = {"process": "process", "about": "about", "운용 원칙": "process", "원칙": "process", "소개": "about"}
+PAGE_TITLES = {"process": "Process", "about": "About"}
+
+POSITION_COLS = {"public": ("Public", "공개"), "ticker": ("Ticker", "티커"), "name": ("Name", "Company", "종목명"),
+                 "entry": ("Entry date", "Entry", "진입일"), "weight": ("Weight", "비중"),
+                 "exit_rule": ("Exit rule", "청산 조건"), "exit": ("Exit date", "Exit", "청산일"),
+                 "review": ("Review", "회고"), "note": ("Note", "관련 노트"), "benchmark": ("Benchmark", "비교 지수")}
+EVIDENCE = [("Quarterly results", ("Quarterly results", "분기 실적")), ("Versus peers", ("Versus peers", "경쟁사 대비")),
+            ("Market position", ("Market position", "시장 포지션"))]
+COVERAGE_COLS = {"ticker": ("Ticker",), "name": ("Name", "Company"), "theme": ("Theme",), "status": ("Status",),
+                 "bench": ("Benchmark",), "why": ("Why", "Why it is here", "Thesis")}
+STATUSES = ("Watchlist", "Researching", "Watching", "Passed")
+YES = {"TRUE", "Y", "YES", "O", "✓", "✔", "1", "공개"}
 
 
 def log(msg: str) -> None:
@@ -100,7 +118,7 @@ def kst_date(ts: str) -> dt.date:
 # --------------------------------------------------------------------------- parsing
 
 def parse_date(text: str):
-    """2026-03-02 / 2026. 3. 2 / 2026/3/2 / 2026.03.02 를 모두 받는다."""
+    """Accepts 2026-03-02, 2026. 3. 2, 2026/3/2 and 2026.03.02."""
     m = re.search(r"(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})", text or "")
     if not m:
         return None
@@ -132,7 +150,7 @@ def strip_md(line: str) -> str:
 def split_meta(md: str, title: str) -> tuple[dict, str]:
     lines = md.replace("\r\n", "\n").split("\n")
     meta, i = {}, 0
-    # 문서 맨 위의 제목 줄은 버린다 (사이트가 문서 이름을 제목으로 쓴다)
+    # drop a title line at the very top: the site uses the document name as the title
     while i < len(lines) and not lines[i].strip():
         i += 1
     if i < len(lines) and (re.match(r"^#\s", lines[i])
@@ -143,11 +161,12 @@ def split_meta(md: str, title: str) -> tuple[dict, str]:
         if not raw:
             i += 1
             continue
-        m = re.match(r"^([^:：]{1,8})\s*[:：]\s*(.*)$", raw)
-        if not m or m.group(1).strip() not in META_KEYS:
+        m = re.match(r"^([^:：]{1,10})\s*[:：]\s*(.*)$", raw)
+        key = m.group(1).strip().lower() if m else ""
+        if not m or key not in META_KEYS:
             break
-        if m.group(2).strip():  # 비워 둔 칸(예: '요약:')은 건너뛴다
-            meta[META_KEYS[m.group(1).strip()]] = m.group(2).strip()
+        if m.group(2).strip():  # an empty field such as "Summary:" is skipped
+            meta[META_KEYS[key]] = m.group(2).strip()
         i += 1
     return meta, "\n".join(lines[i:]).strip() + "\n"
 
@@ -156,10 +175,10 @@ LIST_ITEM = re.compile(r"^\s*([-*+]|\d+[.)])\s+")
 
 
 def normalize_body(md: str) -> str:
-    """Docs 문단 하나 = Markdown 블록 하나가 되도록 정리한다.
+    """One Docs paragraph = one Markdown block.
 
-    내보내기 결과에 문단 사이 빈 줄이 없으면 Markdown이 문단을 한 줄로 이어 붙이므로 빈 줄을 넣는다.
-    목록 항목끼리, 표의 행끼리, 코드 블록 안은 그대로 둔다. 제목에 붙은 굵게(**)도 떼어 낸다.
+    If the export has no blank line between paragraphs, Markdown would join them, so blank lines are added.
+    List items, table rows and code blocks are left together. Bold wrapped around headings is removed.
     """
     out, fence, prev = [], False, ""
     for line in md.split("\n"):
@@ -192,7 +211,7 @@ def slugify(text: str) -> str:
 
 
 def extract_images(body: str, slug: str, out_dir: Path) -> str:
-    """Docs가 Markdown 안에 base64로 넣은 이미지를 파일로 빼낸다."""
+    """Docs embeds images in the Markdown as base64; write them out as files."""
     n = 0
 
     def save(mime: str, b64: str) -> str:
@@ -214,123 +233,161 @@ def extract_images(body: str, slug: str, out_dir: Path) -> str:
 def frontmatter(fields: dict) -> str:
     lines = ["---"]
     for k, v in fields.items():
-        if v is None or v == [] or v == "":
+        if v is None or v == "" or (v == [] and k != "tickers"):
             continue
         lines.append(f"{k}: {json.dumps(v, ensure_ascii=False)}")
     lines.append("---")
     return "\n".join(lines) + "\n\n"
 
 
+def column(cell: dict, names: tuple) -> str:
+    for n in names:
+        for k, v in cell.items():
+            if k.lower() == n.lower():
+                return v
+    return ""
+
+
 # --------------------------------------------------------------------------- sync parts
 
-def sync_notes(drive, folder: dict) -> int:
-    docs = [f for f in children(drive, folder["id"]) if f["mimeType"] == DOC]
+def sync_writing(drive, folders: dict[str, dict]) -> int:
     shutil.rmtree(NOTES_DIR, ignore_errors=True)
     shutil.rmtree(MEDIA / "notes", ignore_errors=True)
     NOTES_DIR.mkdir(parents=True)
-    used = set()
-    for f in docs:
-        md = export(drive, f["id"], "text/markdown")
-        meta, body = split_meta(md, f["name"])
-        slug = slugify(meta.get("slug", "")) or "n-" + hashlib.sha1(f["id"].encode()).hexdigest()[:7]
-        while slug in used:
-            slug += "-2"
-        used.add(slug)
-        body = extract_images(normalize_body(body), slug, MEDIA / "notes")
-        planted = parse_date(meta.get("planted", "")) or kst_date(f["createdTime"])
-        tended = max(kst_date(f["modifiedTime"]), planted)
-        fields = {
-            "title": f["name"].strip(),
-            "stage": STAGES.get(meta.get("stage", "").strip(), "sprout"),
-            "summary": meta.get("summary"),
-            "tags": split_list(meta.get("tags", "")),
-            "tickers": [t.upper() for t in split_list(meta.get("tickers", ""))],
-            "planted": planted.isoformat(),
-            "tended": tended.isoformat(),
-        }
-        (NOTES_DIR / f"{slug}.md").write_text(frontmatter(fields) + body, encoding="utf-8")
-        log(f"노트: {f['name']} → /notes/{slug}/")
-    return len(docs)
+    used, count = set(), 0
+    for default_kind, folder in folders.items():
+        for f in children(drive, folder["id"]):
+            if f["mimeType"] != DOC:
+                continue
+            md = export(drive, f["id"], "text/markdown")
+            meta, body = split_meta(md, f["name"])
+            slug = slugify(meta.get("slug", "")) or "n-" + hashlib.sha1(f["id"].encode()).hexdigest()[:7]
+            while slug in used:
+                slug += "-2"
+            used.add(slug)
+            body = extract_images(normalize_body(body), slug, MEDIA / "notes")
+            planted = parse_date(meta.get("planted", "")) or kst_date(f["createdTime"])
+            tended = max(kst_date(f["modifiedTime"]), planted)
+            fields = {
+                "title": f["name"].strip(),
+                "kind": KINDS.get(meta.get("kind", "").strip().lower(), default_kind),
+                "stage": STAGES.get(meta.get("stage", "").strip().lower(), "sprout"),
+                "summary": meta.get("summary"),
+                "tags": split_list(meta.get("tags", "")),
+                "tickers": [t.upper() for t in split_list(meta.get("tickers", ""))],
+                "planted": planted.isoformat(),
+                "tended": tended.isoformat(),
+            }
+            (NOTES_DIR / f"{slug}.md").write_text(frontmatter(fields) + body, encoding="utf-8")
+            log(f"{fields['kind']}: {f['name']} -> /notes/{slug}/")
+            count += 1
+    return count
 
 
 def sync_pages(drive, folder: dict) -> None:
     for f in children(drive, folder["id"]):
-        key = PAGE_FILES.get(f["name"].strip())
+        key = PAGE_FILES.get(f["name"].strip().lower()) or PAGE_FILES.get(f["name"].strip())
         if f["mimeType"] != DOC or not key:
             continue
         meta, body = split_meta(export(drive, f["id"], "text/markdown"), f["name"])
         body = extract_images(normalize_body(body), key, MEDIA / "notes")
-        title = "운용 원칙" if key == "principles" else "소개"
-        (PAGES_DIR / f"{key}.md").write_text(frontmatter({"title": title, "summary": meta.get("summary")}) + body,
+        (PAGES_DIR / f"{key}.md").write_text(frontmatter({"title": PAGE_TITLES[key], "summary": meta.get("summary")}) + body,
                                              encoding="utf-8")
-        log(f"페이지: {f['name']} → /{key}/")
+        log(f"page: {f['name']} -> /{key}/")
 
 
-def read_sheet(drive, file: dict) -> list[list[str]]:
-    return list(csv.reader(io.StringIO(export(drive, file["id"], "text/csv"))))
+def read_sheet(drive, file: dict) -> list[dict]:
+    rows = list(csv.reader(io.StringIO(export(drive, file["id"], "text/csv"))))
+    if not rows:
+        return []
+    header = [h.strip() for h in rows[0]]
+    return [{h: (r[i].strip() if i < len(r) else "") for i, h in enumerate(header)} for r in rows[1:]]
+
+
+def sync_coverage(drive, file: dict) -> None:
+    out = []
+    for cell in read_sheet(drive, file):
+        c = {k: column(cell, names) for k, names in COVERAGE_COLS.items()}
+        if not c["ticker"] or not c["name"]:
+            continue
+        status = next((s for s in STATUSES if s.lower() == c["status"].lower()), "Watchlist")
+        out.append({"ticker": c["ticker"].upper(), "name": c["name"], "theme": c["theme"] or "Other",
+                    "status": status, "bench": c["bench"].upper() or "SOXX", "why": c["why"]})
+    if not out:
+        log("coverage sheet is empty; keeping the repo list")
+        return
+    (DATA / "coverage.json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    log(f"coverage: {len(out)} companies")
 
 
 def sync_positions(drive, file: dict) -> None:
-    rows = read_sheet(drive, file)
-    if not rows:
-        return
-    header = [h.strip() for h in rows[0]]
     out = []
-    for r in rows[1:]:
-        cell = {h: (r[i].strip() if i < len(r) else "") for i, h in enumerate(header)}
-        if cell.get("공개", "").upper() not in ("TRUE", "Y", "YES", "O", "공개", "✓", "✔", "1"):
+    for cell in read_sheet(drive, file):
+        p = {k: column(cell, names) for k, names in POSITION_COLS.items()}
+        if p["public"].upper() not in YES:
             continue
-        entry, weight = parse_date(cell.get("진입일", "")), parse_weight(cell.get("비중", ""))
-        if not cell.get("티커") or not entry or not weight:
-            log(f"포지션 행 건너뜀 (티커·진입일·비중 확인): {cell.get('티커')}")
+        entry, weight = parse_date(p["entry"]), parse_weight(p["weight"])
+        if not p["ticker"] or not entry or not weight:
+            log(f"position skipped (check ticker, entry date, weight): {p['ticker']}")
             continue
-        exit_ = parse_date(cell.get("청산일", ""))
+        exit_ = parse_date(p["exit"])
         out.append({
-            "ticker": cell["티커"].upper(), "name": cell.get("종목명", ""),
+            "ticker": p["ticker"].upper(), "name": p["name"],
             "entry": entry.isoformat(), "exit": exit_.isoformat() if exit_ else None, "weight": round(weight, 6),
-            "evidence": [{"label": c, "text": cell[c]} for c in EVIDENCE_COLS if cell.get(c)],
-            "exit_rule": cell.get("청산 조건", ""), "review": cell.get("회고", ""),
-            "note": cell.get("관련 노트", ""), "benchmark": cell.get("비교 지수", "").upper() or None,
+            "evidence": [{"label": label, "text": column(cell, names)} for label, names in EVIDENCE if column(cell, names)],
+            "exit_rule": p["exit_rule"], "review": p["review"], "note": p["note"],
+            "benchmark": p["benchmark"].upper() or None,
         })
     (DATA / "positions.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    log(f"포지션 {len(out)}개 (공개 체크한 행)")
+    log(f"positions: {len(out)} public rows")
 
 
 def sync_settings(drive, file: dict) -> None:
     current = json.loads((DATA / "settings.json").read_text(encoding="utf-8"))
     kv = {}
-    for r in read_sheet(drive, file)[1:]:
-        if len(r) >= 2 and r[0].strip():
-            kv[r[0].strip()] = r[1].strip()
-    if kv.get("이름"):
-        current["name"] = kv["이름"]
-    if kv.get("헤드라인"):
-        current["headline"] = [x.strip() for x in re.split(r"\s*/\s*|\n", kv["헤드라인"]) if x.strip()]
-    if kv.get("소개 문구"):
-        current["lead"] = kv["소개 문구"]
-    if kv.get("사이트 설명"):
-        current["description"] = kv["사이트 설명"]
-    if kv.get("GitHub"):
-        current["github"] = kv["GitHub"]
-    facts = [{"label": k.replace("한눈에 ", "").strip(), "value": v} for k, v in kv.items() if k.startswith("한눈에") and v]
+    for cell in read_sheet(drive, file):
+        vals = list(cell.values())
+        if len(vals) >= 2 and vals[0]:
+            kv[vals[0].strip().lower()] = vals[1].strip()
+
+    def get(*names):
+        return next((kv[n.lower()] for n in names if kv.get(n.lower())), "")
+
+    if v := get("Name", "이름"):
+        current["name"] = v
+    if v := get("Headline", "헤드라인"):
+        current["headline"] = [x.strip() for x in re.split(r"\s*/\s*|\n", v) if x.strip()]
+    if v := get("Lead", "소개 문구"):
+        current["lead"] = v
+    if v := get("Description", "사이트 설명"):
+        current["description"] = v
+    if v := get("GitHub"):
+        current["github"] = v
+    facts = []
+    for k, v in kv.items():
+        m = re.match(r"^(at a glance|한눈에)\s*[:：]?\s*(.+)$", k)
+        if m and v:
+            label = m.group(2).strip()
+            facts.append({"label": label[:1].upper() + label[1:], "value": v})
     if facts:
         current["facts"] = facts
     principles = []
     for n in range(1, 9):
-        t, b = kv.get(f"원칙{n} 제목"), kv.get(f"원칙{n} 내용")
+        t = get(f"Principle {n} title", f"원칙{n} 제목")
         if t:
-            principles.append({"title": t, "body": b or ""})
+            principles.append({"title": t, "body": get(f"Principle {n} body", f"원칙{n} 내용")})
     if principles:
         current["principles"] = principles
-    if kv.get("비교 지수"):
-        current["benchmarks"] = [{"ticker": t.upper(), "label": t.upper()} for t in split_list(kv["비교 지수"])]
-    (DATA / "settings.json").write_text(json.dumps(current, ensure_ascii=False, indent=2), encoding="utf-8")
-    log("설정 반영")
+    if v := get("Benchmarks", "비교 지수"):
+        current["benchmarks"] = [{"ticker": t.upper(), "label": t.upper()} for t in split_list(v)]
+    (DATA / "settings.json").write_text(json.dumps(current, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    log("settings applied")
 
 
-def pick(items: dict, key: str, mime: str):
-    for name in ITEM_NAMES[key]:
-        f = items.get(name)
+def pick(items: dict, names: tuple, mime: str):
+    lower = {k.lower(): v for k, v in items.items()}
+    for name in names:
+        f = lower.get(name.lower())
         if f and f["mimeType"] == mime:
             return f
     return None
@@ -338,22 +395,25 @@ def pick(items: dict, key: str, mime: str):
 
 def main() -> int:
     if not os.environ.get("GOOGLE_CREDENTIALS") or not os.environ.get("DRIVE_FOLDER_ID"):
-        log("GOOGLE_CREDENTIALS 또는 DRIVE_FOLDER_ID가 없어 드라이브 동기화를 건너뜁니다 (레포 기본 콘텐츠 사용)")
+        log("GOOGLE_CREDENTIALS or DRIVE_FOLDER_ID missing; skipping Drive sync (repo content is used)")
         return 0
     drive = connect()
     items = {f["name"].strip(): f for f in children(drive, os.environ["DRIVE_FOLDER_ID"])}
-    notes = pick(items, "notes", FOLDER)
-    if not notes:
-        # 폴더 ID가 틀렸거나 서비스 계정에 공유되지 않은 경우: 배포하지 않고 멈춘다 (지금 사이트가 그대로 유지됨)
-        raise SystemExit("드라이브에서 '노트' 폴더를 찾지 못했습니다. 폴더 ID와 서비스 계정 공유를 확인하세요.")
-    n = sync_notes(drive, notes)
-    if pages := pick(items, "pages", FOLDER):
+    folders = {kind: f for kind, names in FOLDER_KINDS.items() if (f := pick(items, names, FOLDER))}
+    if not folders:
+        # wrong folder ID, or the folder is not shared with the service account: stop, keep the live site
+        raise SystemExit("No Macro, Companies or Notes folder found. Check the folder ID and that it is shared "
+                         "with the service account.")
+    n = sync_writing(drive, folders)
+    if pages := pick(items, PAGES_FOLDER, FOLDER):
         sync_pages(drive, pages)
-    if positions := pick(items, "positions", SHEET):
+    if coverage := pick(items, SHEETS["coverage"], SHEET):
+        sync_coverage(drive, coverage)
+    if positions := pick(items, SHEETS["positions"], SHEET):
         sync_positions(drive, positions)
-    if settings := pick(items, "settings", SHEET):
+    if settings := pick(items, SHEETS["settings"], SHEET):
         sync_settings(drive, settings)
-    log(f"완료: 노트 {n}편")
+    log(f"done: {n} documents")
     return 0
 
 

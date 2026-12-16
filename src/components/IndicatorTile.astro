@@ -1,0 +1,29 @@
+---
+import type { Indicator } from '../lib/data';
+import { pct, bp, delta, level, tone, fmtShort } from '../lib/format';
+import Spark from './Spark.astro';
+
+interface Props { item: Indicator }
+const { item } = Astro.props;
+const kind = item.kind ?? 'pct';
+const d = item.decimals ?? 2;
+const value = item.missing ? '—'
+  : kind === 'yield' ? `${level(item.last, d)}%`
+  : kind === 'spread' ? `${level(item.last, 0)} bp`
+  : level(item.last, d, item.prefix ?? '');
+const chg = kind === 'yield' || kind === 'spread' ? bp(item.chg) : kind === 'points' ? delta(item.chg, d) : pct(item.chg, 2, true);
+const ytd = kind === 'yield' || kind === 'spread' ? bp(item.ytd) : kind === 'points' ? delta(item.ytd, d) : pct(item.ytd, 1, true);
+// For yields and vol, up is not "good": keep the move neutral in color
+const neutral = kind !== 'pct' || item.neutral === true;
+---
+<div class="ind" title={item.asof ? `As of ${fmtShort(item.asof)}` : undefined}>
+  <div class="flex items-baseline justify-between gap-2">
+    <span class="text-[13px] text-ink-2">{item.label}</span>
+    <span class:list={['num text-[12.5px]', !neutral && tone(item.chg)]}>{item.missing ? '' : chg}</span>
+  </div>
+  <div class="v num">{value}</div>
+  <div class="flex items-end justify-between gap-3">
+    <span class="meta num whitespace-nowrap">{item.missing ? 'No data' : `${ytd} YTD`}</span>
+    <div class="w-[46%] max-w-[120px]"><Spark values={item.spark ?? []} width={120} height={28} tone={neutral ? '' : undefined} /></div>
+  </div>
+</div>
